@@ -1,23 +1,29 @@
-use crate::token::Token;
+use crate::token::{Token, lookup_ident};
 
 pub struct Lexer {
     input: Vec<char>,
-    pos: usize,
+    position: usize,
 }
 
 impl Lexer {
     pub fn new(input: &str) -> Self {
         Self {
             input: input.chars().collect(),
-            pos: 0,
+            position: 0,
         }
     }
 
     fn current(&self) -> Option<char> {
-        self.input.get(self.pos).copied()
+        self.input.get(self.position).copied()
+    }
+
+    fn advance(&mut self) {
+        self.position += 1;
     }
 
     pub fn next_token(&mut self) -> Token {
+        self.skip_whitespace();
+
         let Some(ch) = self.current() else {
             return Token::Eof;
         };
@@ -31,32 +37,106 @@ impl Lexer {
             '+' => Token::Plus,
             '{' => Token::LBrace,
             '}' => Token::RBrace,
+            c if is_letter(c) => {
+                let literal = self.read_identifier();
+                return lookup_ident(&literal);
+            }
+            c if c.is_ascii_digit() => {
+                let number = self.read_number();
+                return Token::Int(number);
+            }
             _ => Token::Illegal(ch),
         };
 
-        self.pos += 1;
+        self.advance();
         token
     }
+
+    fn read_identifier(&mut self) -> String {
+        let start = self.position;
+        while self.current().is_some_and(is_letter) {
+            self.advance();
+        }
+        self.input[start..self.position].iter().collect()
+    }
+
+    fn skip_whitespace(&mut self) {
+        while self.current().is_some_and(|c| c.is_ascii_whitespace()) {
+            self.advance();
+        }
+    }
+
+    fn read_number(&mut self) -> String {
+        let start = self.position;
+        while self.current().is_some_and(|c| c.is_ascii_digit()) {
+            self.advance();
+        }
+        self.input[start..self.position].iter().collect()
+    }
+}
+
+fn is_letter(c: char) -> bool {
+    matches!(c, 'A'..='Z' | 'a'..='z' | '_')
 }
 
 #[cfg(test)]
 mod tests {
+    use super::Token::*;
     use super::*;
 
     #[test]
     fn next_token() {
-        let input = "=+(){},;";
+        let input = "let five = 5;
+let ten = 10;
+
+let add = fn(x, y) {
+  x + y;
+};
+
+let result = add(five, ten);";
+
+        let ident = |s: &str| Ident(s.to_string());
+        let int = |s: &str| Int(s.to_string());
 
         let tests = [
-            Token::Assign,
-            Token::Plus,
-            Token::LParen,
-            Token::RParen,
-            Token::LBrace,
-            Token::RBrace,
-            Token::Comma,
-            Token::Semicolon,
-            Token::Eof,
+            Let,
+            ident("five"),
+            Assign,
+            int("5"),
+            Semicolon,
+            Let,
+            ident("ten"),
+            Assign,
+            int("10"),
+            Semicolon,
+            Let,
+            ident("add"),
+            Assign,
+            Function,
+            LParen,
+            ident("x"),
+            Comma,
+            ident("y"),
+            RParen,
+            LBrace,
+            ident("x"),
+            Plus,
+            ident("y"),
+            Semicolon,
+            RBrace,
+            Semicolon,
+            Let,
+            ident("result"),
+            Assign,
+            ident("add"),
+            LParen,
+            ident("five"),
+            Comma,
+            ident("ten"),
+            RParen,
+            Semicolon,
+            Eof,
+            Eof,
         ];
         let mut l = Lexer::new(input);
 

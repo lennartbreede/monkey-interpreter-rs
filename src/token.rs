@@ -23,3 +23,11 @@ pub enum Token {
     Function,
     Let,
 }
+
+pub fn lookup_ident(ident: &str) -> Token {
+    match ident {
+        "fn" => Token::Function,
+        "let" => Token::Let,
+        _ => Token::Ident(ident.to_string()),
+    }
+}
