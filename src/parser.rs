@@ -54,6 +54,7 @@ impl Parser {
     fn parse_statement(&mut self) -> Result<Statement, ParseError> {
         match self.curr {
             Token::Let => self.parse_let_statement(),
+            Token::Return => self.parse_return_statement(),
             _ => Err(ParseError::ExpectedStatementStart {
                 got: self.curr.clone(),
             }),
@@ -67,6 +68,13 @@ impl Parser {
         let value = self.parse_expression()?;
         self.expect(Token::Semicolon)?;
         Ok(Statement::Let { name, value })
+    }
+
+    fn parse_return_statement(&mut self) -> Result<Statement, ParseError> {
+        self.expect(Token::Return)?;
+        let value = self.parse_expression()?;
+        self.expect(Token::Semicolon)?;
+        Ok(Statement::Return { value })
     }
 
     fn parse_expression(&mut self) -> Result<Expression, ParseError> {
@@ -144,11 +152,42 @@ let foobar = 838383;";
         }
     }
 
+    #[test]
+    fn return_statements() {
+        let input = "return 5;
+return 10;
+return 993322;";
+
+        let lexer = Lexer::new(input);
+        let mut parser = Parser::new(lexer);
+
+        let program = parser
+            .parse_program()
+            .expect("this program should parse without errors");
+        assert_eq!(program.statements.len(), 3);
+
+        let expected = [5, 10, 993322];
+        for (statement, expected_value) in program.statements.iter().zip(expected) {
+            assert!(test_return_statement(statement, expected_value))
+        }
+    }
+
     fn test_let_statement(statement: &Statement, expected_name: &str, expected_value: i64) -> bool {
-        let Statement::Let { name, value } = statement;
+        let Statement::Let { name, value } = statement else {
+            return false;
+        };
         if name != expected_name {
             return false;
         }
+        match value {
+            Expression::Integer { value } => value == &expected_value,
+        }
+    }
+
+    fn test_return_statement(statement: &Statement, expected_value: i64) -> bool {
+        let Statement::Return { value } = statement else {
+            return false;
+        };
         match value {
             Expression::Integer { value } => value == &expected_value,
         }

@@ -1,6 +1,7 @@
 #[derive(Debug)]
 pub enum Statement {
     Let { name: String, value: Expression },
+    Return { value: Expression },
 }
 
 #[derive(Debug)]
