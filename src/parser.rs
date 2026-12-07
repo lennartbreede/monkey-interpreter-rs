@@ -190,6 +190,7 @@ return 993322;";
         }
         match value {
             Expression::Integer { value } => value == &expected_value,
+            _ => false,
         }
     }
 
@@ -199,6 +200,7 @@ return 993322;";
         };
         match value {
             Expression::Integer { value } => value == &expected_value,
+            _ => false,
         }
     }
 }

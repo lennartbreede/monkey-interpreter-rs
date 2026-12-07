@@ -22,7 +22,7 @@ pub fn start(mut input: impl BufRead, mut output: impl Write) -> io::Result<()> 
         match program {
             Ok(program) => {
                 for statement in program.statements {
-                    writeln!(output, "{statement:?}")?;
+                    writeln!(output, "{statement}")?;
                 }
             }
             Err(errors) => {
