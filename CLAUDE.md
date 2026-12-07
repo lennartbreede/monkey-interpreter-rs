@@ -1,0 +1,55 @@
+# Monkey interpreter in Rust
+
+A Rust port of the Monkey interpreter from Thorsten Ball's *Writing an Interpreter in Go*.
+
+## Who writes what
+
+- **The user writes the interpreter.** This is a learning project. Don't write lexer/parser/evaluator logic unless asked to.
+- Hand off to Claude **only when asked**, and only for tedious work: large `match` statements, big test tables, repetitive boilerplate.
+- **When the user is stuck: hints and pointers first.** Escalate to more concrete help (sketches, then code) only if they ask or remain stuck.
+
+## Feedback rules
+
+When the user asks for feedback:
+
+- **Point out Go-isms** and show the idiomatic Rust alternative. Examples:
+  - `(value, error)` / sentinel values / `nil` checks → `Result` / `Option` and `?`
+  - collecting `errors: Vec<String>` on the parser → **decided (see Design decisions)**
+  - interfaces + type switches / downcasting (`Node`, `Statement`, `Expression`, `Object`) → `enum`s with `match`
+  - `String()` methods → `impl fmt::Display`
+  - manual `cur_token`/`peek_token` index juggling where an iterator (`Peekable<Chars>`) fits naturally
+  - constructors named `New` → `new` / `Default` / `From`
+  - stringly-typed token kinds → enum variants carrying data (`Token::Ident(String)`, `Token::Int(i64)`)
+  - Go-style tests → `#[cfg(test)] mod tests`, `assert_eq!`, table tests as arrays of tuples
+- Also flag real bugs, `unwrap()`s that should be errors, needless `clone()`s that hide ownership confusion, and non-idiomatic naming/structure.
+- Keep feedback prioritized: correctness → idiom → structure → style. Don't nitpick formatting (`cargo fmt`/`clippy` handle that).
+
+## Do NOT push premature optimization
+
+The user tends toward premature optimization. **Priority is finishing the book.**
+
+- Owned `String`s are fine (`Token::Ident("foo".to_string())`). Don't suggest `&str` lifetimes, `Cow`, string interning, arenas, `Rc<str>`, `SmallVec`, etc.
+- Cloning AST nodes / environments is fine where it keeps things simple.
+- If the user starts down an optimization path, gently point it out and suggest deferring it.
+- Exception: `Rc<RefCell<Environment>>` (or equivalent) is a correctness need for closures in the evaluator, not an optimization.
+
+## Conventions
+
+- Rust edition 2024, **standard library only**. Exception planned: `rustyline` for the REPL, added after the book is done.
+- Scope: *Writing an Interpreter in Go* only (incl. the Lost Chapter on macros). The compiler book will be a separate copy of this project later.
+- Code must pass `cargo build`, `cargo test`, `cargo clippy`, and be `cargo fmt`-formatted.
+- Mirror the book's chapter progression: lexer → parser (Pratt) → evaluator → extensions (strings, builtins, arrays, hashes) → macros (optional appendix).
+
+## Design decisions
+
+- **Parser errors (hybrid):** every parse function returns `Result<_, ParseError>` and propagates with `?`. Only `parse_program` collects errors: on `Err` it pushes onto a `Vec`, skips ahead (e.g. to the next `;`), and continues, returning `Result<Program, Vec<ParseError>>`. Users see all syntax errors at once; no half-built `Program` on failure.
+- `ParseError` is an `enum` with a hand-written `impl Display` (+ `impl std::error::Error`) producing the book's messages. No `anyhow`/`thiserror`. Tests match on variants, not strings.
+
+## Progress
+
+<!-- Update as chapters are completed. -->
+- [ ] 1 Lexing
+- [ ] 2 Parsing
+- [ ] 3 Evaluation
+- [ ] 4 Extending the interpreter
+- [ ] 5 Macro system (lost chapter, optional)
