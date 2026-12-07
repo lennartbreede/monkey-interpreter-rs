@@ -101,7 +101,13 @@ let add = fn(x, y) {
 
 let result = add(five, ten);
 !-/*5;
-5 < 10 > 5;";
+5 < 10 > 5;
+
+if (5 < 10) {
+    return true;
+} else {
+    return false;
+}";
 
         let ident = |s: &str| Ident(s.to_string());
         let int = |s: &str| Int(s.to_string());
@@ -155,6 +161,23 @@ let result = add(five, ten);
             Gt,
             int("5"),
             Semicolon,
+            If,
+            LParen,
+            int("5"),
+            Lt,
+            int("10"),
+            RParen,
+            LBrace,
+            Return,
+            True,
+            Semicolon,
+            RBrace,
+            Else,
+            LBrace,
+            Return,
+            False,
+            Semicolon,
+            RBrace,
             Eof,
             Eof,
         ];
