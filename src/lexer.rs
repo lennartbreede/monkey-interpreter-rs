@@ -99,6 +99,17 @@ impl Lexer {
     }
 }
 
+impl Iterator for Lexer {
+    type Item = Token;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        match self.next_token() {
+            Token::Eof => None,
+            tok => Some(tok),
+        }
+    }
+}
+
 fn is_letter(c: char) -> bool {
     matches!(c, 'A'..='Z' | 'a'..='z' | '_')
 }
