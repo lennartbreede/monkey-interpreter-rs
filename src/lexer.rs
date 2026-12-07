@@ -17,6 +17,10 @@ impl Lexer {
         self.input.get(self.position).copied()
     }
 
+    fn peek(&self) -> Option<char> {
+        self.input.get(self.position + 1).copied()
+    }
+
     fn advance(&mut self) {
         self.position += 1;
     }
@@ -29,10 +33,24 @@ impl Lexer {
         };
 
         let token = match ch {
-            '=' => Token::Assign,
+            '=' => {
+                if self.peek() == Some('=') {
+                    self.advance();
+                    Token::Eq
+                } else {
+                    Token::Assign
+                }
+            }
             '+' => Token::Plus,
             '-' => Token::Minus,
-            '!' => Token::Bang,
+            '!' => {
+                if self.peek() == Some('=') {
+                    self.advance();
+                    Token::NotEq
+                } else {
+                    Token::Bang
+                }
+            }
             '/' => Token::Slash,
             '*' => Token::Asterisk,
             '<' => Token::Lt,
@@ -107,7 +125,11 @@ if (5 < 10) {
     return true;
 } else {
     return false;
-}";
+}
+
+10 == 10;
+10 != 9;
+";
 
         let ident = |s: &str| Ident(s.to_string());
         let int = |s: &str| Int(s.to_string());
@@ -178,6 +200,14 @@ if (5 < 10) {
             False,
             Semicolon,
             RBrace,
+            int("10"),
+            Eq,
+            int("10"),
+            Semicolon,
+            int("10"),
+            NotEq,
+            int("9"),
+            Semicolon,
             Eof,
             Eof,
         ];

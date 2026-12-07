@@ -17,6 +17,9 @@ pub enum Token {
     Lt,
     Gt,
 
+    Eq,
+    NotEq,
+
     // Delimiters
     Comma,
     Semicolon,
