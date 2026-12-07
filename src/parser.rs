@@ -7,7 +7,6 @@ use crate::token::Token;
 #[derive(Debug)]
 pub enum ParseError {
     UnexpectedToken { expected: Token, got: Token },
-    ExpectedStatementStart { got: Token },
     ExpectedIdent { got: Token },
     ExpectedInt { got: Token },
     IntegerParsing(String),
@@ -55,9 +54,7 @@ impl Parser {
         match self.curr {
             Token::Let => self.parse_let_statement(),
             Token::Return => self.parse_return_statement(),
-            _ => Err(ParseError::ExpectedStatementStart {
-                got: self.curr.clone(),
-            }),
+            _ => self.parse_expression_statement(),
         }
     }
 
@@ -66,15 +63,21 @@ impl Parser {
         let name = self.expect_ident()?;
         self.expect(Token::Assign)?;
         let value = self.parse_expression()?;
-        self.expect(Token::Semicolon)?;
+        self.skip(Token::Semicolon);
         Ok(Statement::Let { name, value })
     }
 
     fn parse_return_statement(&mut self) -> Result<Statement, ParseError> {
         self.expect(Token::Return)?;
         let value = self.parse_expression()?;
-        self.expect(Token::Semicolon)?;
+        self.skip(Token::Semicolon);
         Ok(Statement::Return { value })
+    }
+
+    fn parse_expression_statement(&mut self) -> Result<Statement, ParseError> {
+        let value = self.parse_expression()?;
+        self.skip(Token::Semicolon);
+        Ok(Statement::Expression { value })
     }
 
     fn parse_expression(&mut self) -> Result<Expression, ParseError> {
@@ -94,6 +97,12 @@ impl Parser {
                 Ok(Expression::Integer { value })
             }
             Err(_) => Err(ParseError::IntegerParsing(number.clone())),
+        }
+    }
+
+    fn skip(&mut self, token: Token) {
+        if self.curr == token {
+            self.next_token();
         }
     }
 
