@@ -48,7 +48,7 @@ The user tends toward premature optimization. **Priority is finishing the book.*
 ## Progress
 
 <!-- Update as chapters are completed. -->
-- [ ] 1 Lexing
+- [x] 1 Lexing
 - [ ] 2 Parsing
 - [ ] 3 Evaluation
 - [ ] 4 Extending the interpreter

@@ -13,18 +13,6 @@ impl Lexer {
         }
     }
 
-    fn current(&self) -> Option<char> {
-        self.input.get(self.position).copied()
-    }
-
-    fn peek(&self) -> Option<char> {
-        self.input.get(self.position + 1).copied()
-    }
-
-    fn advance(&mut self) {
-        self.position += 1;
-    }
-
     pub fn next_token(&mut self) -> Token {
         self.skip_whitespace();
 
@@ -70,6 +58,12 @@ impl Lexer {
         token
     }
 
+    fn skip_whitespace(&mut self) {
+        while self.current().is_some_and(|c| c.is_ascii_whitespace()) {
+            self.advance();
+        }
+    }
+
     fn read_identifier(&mut self) -> String {
         let start = self.position;
         while self.current().is_some_and(is_letter) {
@@ -78,18 +72,24 @@ impl Lexer {
         self.input[start..self.position].iter().collect()
     }
 
-    fn skip_whitespace(&mut self) {
-        while self.current().is_some_and(|c| c.is_ascii_whitespace()) {
-            self.advance();
-        }
-    }
-
     fn read_number(&mut self) -> String {
         let start = self.position;
         while self.current().is_some_and(|c| c.is_ascii_digit()) {
             self.advance();
         }
         self.input[start..self.position].iter().collect()
+    }
+
+    fn current(&self) -> Option<char> {
+        self.input.get(self.position).copied()
+    }
+
+    fn peek(&self) -> Option<char> {
+        self.input.get(self.position + 1).copied()
+    }
+
+    fn advance(&mut self) {
+        self.position += 1;
     }
 }
 
