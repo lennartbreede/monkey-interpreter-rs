@@ -30,11 +30,17 @@ impl Lexer {
 
         let token = match ch {
             '=' => Token::Assign,
+            '+' => Token::Plus,
+            '-' => Token::Minus,
+            '!' => Token::Bang,
+            '/' => Token::Slash,
+            '*' => Token::Asterisk,
+            '<' => Token::Lt,
+            '>' => Token::Gt,
             ';' => Token::Semicolon,
+            ',' => Token::Comma,
             '(' => Token::LParen,
             ')' => Token::RParen,
-            ',' => Token::Comma,
-            '+' => Token::Plus,
             '{' => Token::LBrace,
             '}' => Token::RBrace,
             c if is_letter(c) => {
@@ -93,7 +99,9 @@ let add = fn(x, y) {
   x + y;
 };
 
-let result = add(five, ten);";
+let result = add(five, ten);
+!-/*5;
+5 < 10 > 5;";
 
         let ident = |s: &str| Ident(s.to_string());
         let int = |s: &str| Int(s.to_string());
@@ -134,6 +142,18 @@ let result = add(five, ten);";
             Comma,
             ident("ten"),
             RParen,
+            Semicolon,
+            Bang,
+            Minus,
+            Slash,
+            Asterisk,
+            int("5"),
+            Semicolon,
+            int("5"),
+            Lt,
+            int("10"),
+            Gt,
+            int("5"),
             Semicolon,
             Eof,
             Eof,
