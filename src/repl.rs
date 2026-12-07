@@ -1,6 +1,6 @@
 use std::io::{self, BufRead, Write};
 
-use crate::lexer::Lexer;
+use crate::{lexer::Lexer, parser::Parser};
 
 const PROMPT: &str = ">> ";
 
@@ -17,8 +17,19 @@ pub fn start(mut input: impl BufRead, mut output: impl Write) -> io::Result<()> 
             return Ok(());
         }
 
-        for token in Lexer::new(&line) {
-            writeln!(output, "{token:?}")?;
+        let mut parser = Parser::new(Lexer::new(&line));
+        let program = parser.parse_program();
+        match program {
+            Ok(program) => {
+                for statement in program.statements {
+                    writeln!(output, "{statement:?}")?;
+                }
+            }
+            Err(errors) => {
+                for error in errors {
+                    writeln!(output, "ERROR: {error:?}")?;
+                }
+            }
         }
     }
 }

@@ -17,9 +17,9 @@ When the user asks for feedback:
   - collecting `errors: Vec<String>` on the parser → **decided (see Design decisions)**
   - interfaces + type switches / downcasting (`Node`, `Statement`, `Expression`, `Object`) → `enum`s with `match`
   - `String()` methods → `impl fmt::Display`
-  - manual `cur_token`/`peek_token` index juggling where an iterator (`Peekable<Chars>`) fits naturally
+  - `ch == 0` / sentinel characters → `Option<char>`
   - constructors named `New` → `new` / `Default` / `From`
-  - stringly-typed token kinds → enum variants carrying data (`Token::Ident(String)`, `Token::Int(i64)`)
+  - stringly-typed token kinds → enum variants carrying data (`Token::Ident(String)`, `Token::Int(String)`)
   - Go-style tests → `#[cfg(test)] mod tests`, `assert_eq!`, table tests as arrays of tuples
 - Also flag real bugs, `unwrap()`s that should be errors, needless `clone()`s that hide ownership confusion, and non-idiomatic naming/structure.
 - Keep feedback prioritized: correctness → idiom → structure → style. Don't nitpick formatting (`cargo fmt`/`clippy` handle that).
@@ -37,6 +37,7 @@ The user tends toward premature optimization. **Priority is finishing the book.*
 
 - Rust edition 2024, **standard library only**. Exception planned: `rustyline` for the REPL, added after the book is done.
 - Scope: *Writing an Interpreter in Go* only (incl. the Lost Chapter on macros). The compiler book will be a separate copy of this project later.
+- **Tests: port the book's tests** (as idiomatic Rust: table tests as arrays, `assert_eq!`, helper closures/fns). Don't push for extra edge-case tests yet; broadening coverage is planned for after the book.
 - Code must pass `cargo build`, `cargo test`, `cargo clippy`, and be `cargo fmt`-formatted.
 - Mirror the book's chapter progression: lexer → parser (Pratt) → evaluator → extensions (strings, builtins, arrays, hashes) → macros (optional appendix).
 
