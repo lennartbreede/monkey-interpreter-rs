@@ -33,24 +33,18 @@ impl Lexer {
         };
 
         let token = match ch {
-            '=' => {
-                if self.peek() == Some('=') {
-                    self.advance();
-                    Token::Eq
-                } else {
-                    Token::Assign
-                }
+            '=' if self.peek() == Some('=') => {
+                self.advance();
+                Token::Eq
             }
+            '=' => Token::Assign,
             '+' => Token::Plus,
             '-' => Token::Minus,
-            '!' => {
-                if self.peek() == Some('=') {
-                    self.advance();
-                    Token::NotEq
-                } else {
-                    Token::Bang
-                }
+            '!' if self.peek() == Some('=') => {
+                self.advance();
+                Token::NotEq
             }
+            '!' => Token::Bang,
             '/' => Token::Slash,
             '*' => Token::Asterisk,
             '<' => Token::Lt,
