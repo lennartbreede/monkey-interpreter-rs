@@ -73,20 +73,18 @@ impl Parser {
     pub fn parse_program(&mut self) -> Result<Program, Vec<ParseError>> {
         let mut statements = Vec::new();
         let mut errors = Vec::new();
-
         while self.curr != Token::Eof {
             match self.parse_statement() {
                 Ok(statement) => statements.push(statement),
                 Err(error) => {
                     errors.push(error);
                     while self.curr != Token::Semicolon && self.curr != Token::Eof {
-                        self.next_token();
+                        self.advance();
                     }
-                    self.next_token();
+                    self.advance();
                 }
             }
         }
-
         if errors.is_empty() {
             Ok(Program { statements })
         } else {
@@ -103,7 +101,8 @@ impl Parser {
     }
 
     fn parse_let_statement(&mut self) -> Result<Statement, ParseError> {
-        self.expect(Token::Let)?;
+        debug_assert_eq!(self.curr, Token::Let);
+        self.advance();
         let name = self.expect_ident()?;
         self.expect(Token::Assign)?;
         let value = self.parse_expression(Precedence::Lowest)?;
@@ -112,7 +111,8 @@ impl Parser {
     }
 
     fn parse_return_statement(&mut self) -> Result<Statement, ParseError> {
-        self.expect(Token::Return)?;
+        debug_assert_eq!(self.curr, Token::Return);
+        self.advance();
         let value = self.parse_expression(Precedence::Lowest)?;
         self.skip(Token::Semicolon);
         Ok(Statement::Return(value))
@@ -138,6 +138,7 @@ impl Parser {
             Token::Ident(_) => self.parse_identifier(),
             Token::True | Token::False => self.parse_boolean(),
             Token::Bang | Token::Minus => self.parse_prefix_expression(),
+            Token::LParen => self.parse_grouped_expression(),
             _ => Err(ParseError::ExpectedExpression {
                 found: self.curr.clone(),
             }),
@@ -160,7 +161,7 @@ impl Parser {
 
     fn parse_boolean(&mut self) -> Result<Expression, ParseError> {
         let expr = Expression::Boolean(self.curr == Token::True);
-        self.next_token();
+        self.advance();
         Ok(expr)
     }
 
@@ -168,14 +169,21 @@ impl Parser {
         let operator = match self.curr {
             Token::Minus => PrefixOperator::Neg,
             Token::Bang => PrefixOperator::Not,
-            _ => unreachable!(),
+            _ => unreachable!("parse_prefix only dispatches `-` and `!` here"),
         };
-        self.next_token();
+        self.advance();
         let right = self.parse_expression(Precedence::Prefix)?;
         Ok(Expression::Prefix {
             operator,
             right: Box::new(right),
         })
+    }
+
+    fn parse_grouped_expression(&mut self) -> Result<Expression, ParseError> {
+        self.advance();
+        let expr = self.parse_expression(Precedence::Lowest)?;
+        self.expect(Token::RParen)?;
+        Ok(expr)
     }
 
     fn parse_infix_expression(&mut self, left: Expression) -> Result<Expression, ParseError> {
@@ -189,9 +197,12 @@ impl Parser {
             Token::Lt => InfixOperator::Lt,
             Token::Eq => InfixOperator::Eq,
             Token::NotEq => InfixOperator::NotEq,
-            _ => unreachable!(),
+            _ => unreachable!(
+                "`{}` has a precedence in Precedence::of but no InfixOperator mapping",
+                self.curr
+            ),
         };
-        self.next_token();
+        self.advance();
         let right = self.parse_expression(precedence)?;
         Ok(Expression::Infix {
             left: Box::new(left),
@@ -200,19 +211,19 @@ impl Parser {
         })
     }
 
-    fn next_token(&mut self) {
+    fn advance(&mut self) {
         self.curr = mem::replace(&mut self.peek, self.lexer.next_token());
     }
 
     fn skip(&mut self, token: Token) {
         if self.curr == token {
-            self.next_token();
+            self.advance();
         }
     }
 
     fn expect(&mut self, token: Token) -> Result<(), ParseError> {
         if self.curr == token {
-            self.next_token();
+            self.advance();
             Ok(())
         } else {
             Err(ParseError::ExpectedToken {
@@ -226,7 +237,7 @@ impl Parser {
         match self.curr {
             Token::Ident(ref name) => {
                 let name = name.clone();
-                self.next_token();
+                self.advance();
                 Ok(name)
             }
             _ => Err(ParseError::ExpectedIdentifier {
@@ -242,7 +253,7 @@ impl Parser {
         let value = number.parse().map_err(|_| ParseError::IntegerTooLarge {
             literal: number.clone(),
         })?;
-        self.next_token();
+        self.advance();
         Ok(value)
     }
 }
@@ -416,6 +427,11 @@ false == false;";
             ("false", "false"),
             ("3 > 5 == false", "((3 > 5) == false)"),
             ("3 < 5 == true", "((3 < 5) == true)"),
+            ("1 + (2 + 3) + 4", "((1 + (2 + 3)) + 4)"),
+            ("(5 + 5) * 2", "((5 + 5) * 2)"),
+            ("2 / (5 + 5)", "(2 / (5 + 5))"),
+            ("-(5 + 5)", "(-(5 + 5))"),
+            ("!(true == true)", "(!(true == true))"),
         ];
         for (input, expected) in cases {
             let program = parse(input);
