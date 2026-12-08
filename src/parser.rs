@@ -115,13 +115,13 @@ impl Parser {
         self.expect(Token::Return)?;
         let value = self.parse_expression(Precedence::Lowest)?;
         self.skip(Token::Semicolon);
-        Ok(Statement::Return { value })
+        Ok(Statement::Return(value))
     }
 
     fn parse_expression_statement(&mut self) -> Result<Statement, ParseError> {
         let value = self.parse_expression(Precedence::Lowest)?;
         self.skip(Token::Semicolon);
-        Ok(Statement::Expression { value })
+        Ok(Statement::Expression(value))
     }
 
     fn parse_expression(&mut self, precedence: Precedence) -> Result<Expression, ParseError> {
@@ -149,12 +149,12 @@ impl Parser {
 
     fn parse_integer(&mut self) -> Result<Expression, ParseError> {
         let value = self.expect_int()?;
-        Ok(Expression::Integer { value })
+        Ok(Expression::Integer(value))
     }
 
     fn parse_identifier(&mut self) -> Result<Expression, ParseError> {
         let name = self.expect_ident()?;
-        Ok(Expression::Identifier { name })
+        Ok(Expression::Identifier(name))
     }
 
     fn parse_prefix_expression(&mut self) -> Result<Expression, ParseError> {
@@ -253,17 +253,15 @@ mod tests {
     }
 
     fn int(value: i64) -> Expression {
-        Expression::Integer { value }
+        Expression::Integer(value)
     }
 
     fn ident(name: &str) -> Expression {
-        Expression::Identifier {
-            name: name.to_string(),
-        }
+        Expression::Identifier(name.to_string())
     }
 
     fn expr_stmt(value: Expression) -> Statement {
-        Statement::Expression { value }
+        Statement::Expression(value)
     }
 
     #[test]
@@ -290,7 +288,7 @@ let foobar = 838383;";
 return 10;
 return 993322;";
         let program = parse(input);
-        let return_statement = |value: i64| Statement::Return { value: int(value) };
+        let return_statement = |value: i64| Statement::Return(int(value));
         let expected = [
             return_statement(5),
             return_statement(10),
