@@ -4,9 +4,11 @@ A Rust port of the Monkey interpreter from Thorsten Ball's *Writing an Interpret
 
 ## Who writes what
 
-- **The user writes the interpreter.** This is a learning project. Don't write lexer/parser/evaluator logic unless asked to.
-- Hand off to Claude **only when asked**, and only for tedious work: large `match` statements, big test tables, repetitive boilerplate.
-- **When the user is stuck: hints and pointers first.** Escalate to more concrete help (sketches, then code) only if they ask or remain stuck.
+- **The user writes the code by hand.** This is a learning project, hosted on Codeberg, whose Terms of Use (§ 2 (1) 7) forbid projects that mostly consist of AI-written code. Keep AI-written code in the repo minimal.
+- **Default: never write code into the user's files.** Review, explain, give hints, and show snippets in chat for the user to type themselves.
+- **Writing directly into files only on explicit request**, and then only for tedious work (large `match` statements, big test tables, repetitive boilerplate). Never for lexer/parser/evaluator logic.
+- Non-code edits are fine when asked (e.g. reordering existing functions, `CLAUDE.md` itself).
+- **When the user is stuck: hints and pointers first.** Escalate to more concrete help (sketches, then code in chat) only if they ask or remain stuck.
 
 ## Feedback rules
 
