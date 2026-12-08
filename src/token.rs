@@ -1,3 +1,5 @@
+use std::fmt;
+
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub enum Token {
     Illegal(char),
@@ -37,6 +39,48 @@ pub enum Token {
     If,
     Else,
     Return,
+}
+
+impl fmt::Display for Token {
+    /// Writes the token as it appears in source code.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let text = match self {
+            Token::Illegal(c) => return write!(f, "{c}"),
+            Token::Eof => "EOF",
+
+            Token::Ident(text) | Token::Int(text) => text.as_str(),
+
+            Token::Assign => "=",
+            Token::Plus => "+",
+            Token::Minus => "-",
+            Token::Bang => "!",
+            Token::Asterisk => "*",
+            Token::Slash => "/",
+
+            Token::Lt => "<",
+            Token::Gt => ">",
+
+            Token::Eq => "==",
+            Token::NotEq => "!=",
+
+            Token::Comma => ",",
+            Token::Semicolon => ";",
+
+            Token::LParen => "(",
+            Token::RParen => ")",
+            Token::LBrace => "{",
+            Token::RBrace => "}",
+
+            Token::Function => "fn",
+            Token::Let => "let",
+            Token::True => "true",
+            Token::False => "false",
+            Token::If => "if",
+            Token::Else => "else",
+            Token::Return => "return",
+        };
+        f.write_str(text)
+    }
 }
 
 pub fn lookup_ident(ident: &str) -> Token {

@@ -1,3 +1,4 @@
+use std::fmt;
 use std::mem;
 
 use crate::ast::{Expression, InfixOperator, PrefixOperator, Program, Statement};
@@ -6,12 +7,31 @@ use crate::token::Token;
 
 #[derive(Debug)]
 pub enum ParseError {
-    UnexpectedToken { expected: Token, got: Token },
-    ExpectedIdent { got: Token },
-    ExpectedInt { got: Token },
-    IntegerParsing(String),
-    NoPrefixParseFn { got: Token },
+    ExpectedToken { expected: Token, found: Token },
+    ExpectedIdentifier { found: Token },
+    ExpectedExpression { found: Token },
+    IntegerTooLarge { literal: String },
 }
+
+impl fmt::Display for ParseError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            ParseError::ExpectedToken { expected, found } => write!(
+                f,
+                "expected next token to be {expected}, got {found} instead"
+            ),
+            ParseError::ExpectedIdentifier { found } => {
+                write!(f, "expected next token to be IDENT, got {found} instead")
+            }
+            ParseError::ExpectedExpression { found } => {
+                write!(f, "expected expression, got {found} instead")
+            }
+            ParseError::IntegerTooLarge { literal } => write!(f, "integer {literal} too large"),
+        }
+    }
+}
+
+impl std::error::Error for ParseError {}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Precedence {
@@ -117,9 +137,8 @@ impl Parser {
             Token::Int(_) => self.parse_integer(),
             Token::Ident(_) => self.parse_identifier(),
             Token::Bang | Token::Minus => self.parse_prefix_expression(),
-            // later: Token::True | Token::False, Token::LParen, Token::If, Token::Function
-            _ => Err(ParseError::NoPrefixParseFn {
-                got: self.curr.clone(),
+            _ => Err(ParseError::ExpectedExpression {
+                found: self.curr.clone(),
             }),
         }
     }
@@ -189,9 +208,9 @@ impl Parser {
             self.next_token();
             Ok(())
         } else {
-            Err(ParseError::UnexpectedToken {
+            Err(ParseError::ExpectedToken {
                 expected: token,
-                got: self.curr.clone(),
+                found: self.curr.clone(),
             })
         }
     }
@@ -203,21 +222,19 @@ impl Parser {
                 self.next_token();
                 Ok(name)
             }
-            _ => Err(ParseError::ExpectedIdent {
-                got: self.curr.clone(),
+            _ => Err(ParseError::ExpectedIdentifier {
+                found: self.curr.clone(),
             }),
         }
     }
 
     fn expect_int(&mut self) -> Result<i64, ParseError> {
         let Token::Int(number) = &self.curr else {
-            return Err(ParseError::ExpectedInt {
-                got: self.curr.clone(),
-            });
+            unreachable!("parse_prefix only dispatches Int here")
         };
-        let value = number
-            .parse()
-            .map_err(|_| ParseError::IntegerParsing(number.clone()))?;
+        let value = number.parse().map_err(|_| ParseError::IntegerTooLarge {
+            literal: number.clone(),
+        })?;
         self.next_token();
         Ok(value)
     }

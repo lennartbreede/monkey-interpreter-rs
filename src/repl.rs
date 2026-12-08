@@ -27,7 +27,7 @@ pub fn start(mut input: impl BufRead, mut output: impl Write) -> io::Result<()> 
             }
             Err(errors) => {
                 for error in errors {
-                    writeln!(output, "ERROR: {error:?}")?;
+                    writeln!(output, "error: {error}")?;
                 }
             }
         }
