@@ -1,7 +1,7 @@
 use std::fmt;
 use std::mem;
 
-use crate::ast::{Expression, InfixOperator, PrefixOperator, Program, Statement};
+use crate::ast::{BlockStatement, Expression, InfixOperator, PrefixOperator, Program, Statement};
 use crate::lexer::Lexer;
 use crate::token::Token;
 
@@ -93,7 +93,7 @@ impl Parser {
     }
 
     fn parse_statement(&mut self) -> Result<Statement, ParseError> {
-        match self.curr {
+        match &self.curr {
             Token::Let => self.parse_let_statement(),
             Token::Return => self.parse_return_statement(),
             _ => self.parse_expression_statement(),
@@ -139,6 +139,7 @@ impl Parser {
             Token::True | Token::False => self.parse_boolean(),
             Token::Bang | Token::Minus => self.parse_prefix_expression(),
             Token::LParen => self.parse_grouped_expression(),
+            Token::If => self.parse_if_expression(),
             _ => Err(ParseError::ExpectedExpression {
                 found: self.curr.clone(),
             }),
@@ -180,10 +181,40 @@ impl Parser {
     }
 
     fn parse_grouped_expression(&mut self) -> Result<Expression, ParseError> {
-        self.advance();
+        self.expect(Token::LParen)?;
         let expr = self.parse_expression(Precedence::Lowest)?;
         self.expect(Token::RParen)?;
         Ok(expr)
+    }
+
+    fn parse_if_expression(&mut self) -> Result<Expression, ParseError> {
+        debug_assert_eq!(self.curr, Token::If);
+        self.advance();
+        let condition = Box::new(self.parse_grouped_expression()?);
+        let consequence = self.parse_block()?;
+        let alternative = if self.curr == Token::Else {
+            self.advance();
+            Some(self.parse_block()?)
+        } else {
+            None
+        };
+
+        Ok(Expression::If {
+            condition,
+            consequence,
+            alternative,
+        })
+    }
+
+    fn parse_block(&mut self) -> Result<BlockStatement, ParseError> {
+        self.expect(Token::LBrace)?;
+        let mut statements = Vec::new();
+        while self.curr != Token::RBrace && self.curr != Token::Eof {
+            let statement = self.parse_statement()?;
+            statements.push(statement);
+        }
+        self.expect(Token::RBrace)?;
+        Ok(BlockStatement { statements })
     }
 
     fn parse_infix_expression(&mut self, left: Expression) -> Result<Expression, ParseError> {
@@ -282,22 +313,42 @@ mod tests {
         Expression::Boolean(b)
     }
 
+    fn prefix(operator: PrefixOperator, operand: Expression) -> Expression {
+        Expression::Prefix {
+            operator,
+            right: Box::new(operand),
+        }
+    }
+
+    fn infix(left: Expression, operator: InfixOperator, right: Expression) -> Expression {
+        Expression::Infix {
+            left: Box::new(left),
+            operator,
+            right: Box::new(right),
+        }
+    }
+
     fn expr_stmt(value: Expression) -> Statement {
         Statement::Expression(value)
     }
 
     fn prefix_stmt(operator: PrefixOperator, operand: Expression) -> Statement {
-        expr_stmt(Expression::Prefix {
-            operator,
-            right: Box::new(operand),
-        })
+        expr_stmt(prefix(operator, operand))
     }
 
     fn infix_stmt(left: Expression, operator: InfixOperator, right: Expression) -> Statement {
-        expr_stmt(Expression::Infix {
-            left: Box::new(left),
-            operator,
-            right: Box::new(right),
+        expr_stmt(infix(left, operator, right))
+    }
+
+    fn if_stmt(alternative: Option<&str>) -> Statement {
+        expr_stmt(Expression::If {
+            condition: Box::new(infix(ident("x"), InfixOperator::Lt, ident("y"))),
+            consequence: BlockStatement {
+                statements: vec![expr_stmt(ident("x"))],
+            },
+            alternative: alternative.map(|s| BlockStatement {
+                statements: vec![expr_stmt(ident(s))],
+            }),
         })
     }
 
@@ -356,6 +407,15 @@ return 993322;";
 false;";
         let program = parse(input);
         let expected = [expr_stmt(boolean(true)), expr_stmt(boolean(false))];
+        assert_eq!(program.statements, expected);
+    }
+
+    #[test]
+    fn if_expressions() {
+        let input = "if (x < y) { x };
+if (x < y) { x } else { y }";
+        let program = parse(input);
+        let expected = [if_stmt(None), if_stmt(Some("y"))];
         assert_eq!(program.statements, expected);
     }
 

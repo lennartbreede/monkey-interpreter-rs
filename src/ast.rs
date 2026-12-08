@@ -31,6 +31,11 @@ pub enum Expression {
         right: Box<Expression>,
     },
     Boolean(bool),
+    If {
+        condition: Box<Expression>,
+        consequence: BlockStatement,
+        alternative: Option<BlockStatement>,
+    },
 }
 
 impl fmt::Display for Expression {
@@ -45,7 +50,32 @@ impl fmt::Display for Expression {
                 right,
             } => write!(f, "({left} {operator} {right})"),
             Expression::Boolean(b) => write!(f, "{b}"),
+            Expression::If {
+                condition,
+                consequence,
+                alternative,
+            } => {
+                write!(f, "if {condition} {{ {consequence} }}")?;
+                if let Some(alternative) = alternative {
+                    write!(f, " else {{ {alternative} }}")?;
+                }
+                Ok(())
+            }
         }
+    }
+}
+
+#[derive(Debug, PartialEq)]
+pub struct BlockStatement {
+    pub statements: Vec<Statement>,
+}
+
+impl fmt::Display for BlockStatement {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        for stmt in &self.statements {
+            write!(f, "{stmt}")?;
+        }
+        Ok(())
     }
 }
 
