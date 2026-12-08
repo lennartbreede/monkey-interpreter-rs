@@ -1,6 +1,6 @@
 use std::mem;
 
-use crate::ast::{Expression, Program, Statement};
+use crate::ast::{Expression, InfixOperator, PrefixOperator, Program, Statement};
 use crate::lexer::Lexer;
 use crate::token::Token;
 
@@ -10,6 +10,30 @@ pub enum ParseError {
     ExpectedIdent { got: Token },
     ExpectedInt { got: Token },
     IntegerParsing(String),
+    NoPrefixParseFn { got: Token },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Precedence {
+    Lowest,
+    Equals,      // ==, !=
+    LessGreater, // <, >
+    Sum,         // +, -
+    Product,     // *, /
+    Prefix,      // -x, !x
+    _Call,       // f(x)
+}
+
+impl Precedence {
+    fn of(token: &Token) -> Self {
+        match token {
+            Token::Eq | Token::NotEq => Self::Equals,
+            Token::Lt | Token::Gt => Self::LessGreater,
+            Token::Plus | Token::Minus => Self::Sum,
+            Token::Asterisk | Token::Slash => Self::Product,
+            _ => Self::Lowest,
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -62,42 +86,96 @@ impl Parser {
         self.expect(Token::Let)?;
         let name = self.expect_ident()?;
         self.expect(Token::Assign)?;
-        let value = self.parse_expression()?;
+        let value = self.parse_expression(Precedence::Lowest)?;
         self.skip(Token::Semicolon);
         Ok(Statement::Let { name, value })
     }
 
     fn parse_return_statement(&mut self) -> Result<Statement, ParseError> {
         self.expect(Token::Return)?;
-        let value = self.parse_expression()?;
+        let value = self.parse_expression(Precedence::Lowest)?;
         self.skip(Token::Semicolon);
         Ok(Statement::Return { value })
     }
 
     fn parse_expression_statement(&mut self) -> Result<Statement, ParseError> {
-        let value = self.parse_expression()?;
+        let value = self.parse_expression(Precedence::Lowest)?;
         self.skip(Token::Semicolon);
         Ok(Statement::Expression { value })
     }
 
-    fn parse_expression(&mut self) -> Result<Expression, ParseError> {
-        // WARNING: Currently we assume integer literals
-        self.parse_integer()
+    fn parse_expression(&mut self, precedence: Precedence) -> Result<Expression, ParseError> {
+        let mut left = self.parse_prefix()?;
+        while precedence < Precedence::of(&self.curr) {
+            left = self.parse_infix(left)?;
+        }
+        Ok(left)
+    }
+
+    fn parse_prefix(&mut self) -> Result<Expression, ParseError> {
+        match &self.curr {
+            Token::Int(_) => self.parse_integer(),
+            Token::Ident(_) => self.parse_identifier(),
+            Token::Bang | Token::Minus => self.parse_prefix_expression(),
+            // later: Token::True | Token::False, Token::LParen, Token::If, Token::Function
+            _ => Err(ParseError::NoPrefixParseFn {
+                got: self.curr.clone(),
+            }),
+        }
+    }
+
+    fn parse_infix(&mut self, left: Expression) -> Result<Expression, ParseError> {
+        self.parse_infix_expression(left)
     }
 
     fn parse_integer(&mut self) -> Result<Expression, ParseError> {
-        let Token::Int(ref number) = self.curr else {
-            return Err(ParseError::ExpectedInt {
-                got: self.curr.clone(),
-            });
+        let value = self.expect_int()?;
+        Ok(Expression::Integer { value })
+    }
+
+    fn parse_identifier(&mut self) -> Result<Expression, ParseError> {
+        let name = self.expect_ident()?;
+        Ok(Expression::Identifier { name })
+    }
+
+    fn parse_prefix_expression(&mut self) -> Result<Expression, ParseError> {
+        let operator = match self.curr {
+            Token::Minus => PrefixOperator::Minus,
+            Token::Bang => PrefixOperator::Bang,
+            _ => unreachable!(),
         };
-        match number.parse::<i64>() {
-            Ok(value) => {
-                self.next_token();
-                Ok(Expression::Integer { value })
-            }
-            Err(_) => Err(ParseError::IntegerParsing(number.clone())),
-        }
+        self.next_token();
+        let right = self.parse_expression(Precedence::Prefix)?;
+        Ok(Expression::Prefix {
+            operator,
+            right: Box::new(right),
+        })
+    }
+
+    fn parse_infix_expression(&mut self, left: Expression) -> Result<Expression, ParseError> {
+        let precedence = Precedence::of(&self.curr);
+        let operator = match self.curr {
+            Token::Plus => InfixOperator::Add,
+            Token::Minus => InfixOperator::Sub,
+            Token::Asterisk => InfixOperator::Mul,
+            Token::Slash => InfixOperator::Div,
+            Token::Gt => InfixOperator::Gt,
+            Token::Lt => InfixOperator::Lt,
+            Token::Eq => InfixOperator::Eq,
+            Token::NotEq => InfixOperator::NotEq,
+            _ => unreachable!(),
+        };
+        self.next_token();
+        let right = self.parse_expression(precedence)?;
+        Ok(Expression::Infix {
+            left: Box::new(left),
+            operator,
+            right: Box::new(right),
+        })
+    }
+
+    fn next_token(&mut self) {
+        self.curr = mem::replace(&mut self.peek, self.lexer.next_token());
     }
 
     fn skip(&mut self, token: Token) {
@@ -131,8 +209,17 @@ impl Parser {
         }
     }
 
-    fn next_token(&mut self) {
-        self.curr = mem::replace(&mut self.peek, self.lexer.next_token());
+    fn expect_int(&mut self) -> Result<i64, ParseError> {
+        let Token::Int(number) = &self.curr else {
+            return Err(ParseError::ExpectedInt {
+                got: self.curr.clone(),
+            });
+        };
+        let value = number
+            .parse()
+            .map_err(|_| ParseError::IntegerParsing(number.clone()))?;
+        self.next_token();
+        Ok(value)
     }
 }
 

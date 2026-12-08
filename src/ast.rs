@@ -18,9 +18,72 @@ impl fmt::Display for Statement {
 }
 
 #[derive(Debug)]
+pub enum PrefixOperator {
+    Minus,
+    Bang,
+}
+
+impl fmt::Display for PrefixOperator {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "{}",
+            match self {
+                PrefixOperator::Minus => "-",
+                PrefixOperator::Bang => "!",
+            }
+        )
+    }
+}
+
+#[derive(Debug)]
+pub enum InfixOperator {
+    Add,
+    Sub,
+    Mul,
+    Div,
+    Gt,
+    Lt,
+    Eq,
+    NotEq,
+}
+
+impl fmt::Display for InfixOperator {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "{}",
+            match self {
+                InfixOperator::Add => "+",
+                InfixOperator::Sub => "-",
+                InfixOperator::Mul => "*",
+                InfixOperator::Div => "/",
+                InfixOperator::Gt => ">",
+                InfixOperator::Lt => "<",
+                InfixOperator::Eq => "==",
+                InfixOperator::NotEq => "!=",
+            }
+        )
+    }
+}
+
+#[derive(Debug)]
 pub enum Expression {
-    Integer { value: i64 },
-    Identifier { name: String },
+    Integer {
+        value: i64,
+    },
+    Identifier {
+        name: String,
+    },
+    Prefix {
+        operator: PrefixOperator,
+        right: Box<Expression>,
+    },
+    Infix {
+        left: Box<Expression>,
+        operator: InfixOperator,
+        right: Box<Expression>,
+    },
 }
 
 impl fmt::Display for Expression {
@@ -28,6 +91,12 @@ impl fmt::Display for Expression {
         match self {
             Expression::Integer { value } => write!(f, "{value}"),
             Expression::Identifier { name } => write!(f, "{name}"),
+            Expression::Prefix { operator, right } => write!(f, "({operator}{right})"),
+            Expression::Infix {
+                left,
+                operator,
+                right,
+            } => write!(f, "({left} {operator} {right})"),
         }
     }
 }
