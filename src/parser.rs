@@ -159,8 +159,8 @@ impl Parser {
 
     fn parse_prefix_expression(&mut self) -> Result<Expression, ParseError> {
         let operator = match self.curr {
-            Token::Minus => PrefixOperator::Minus,
-            Token::Bang => PrefixOperator::Bang,
+            Token::Minus => PrefixOperator::Neg,
+            Token::Bang => PrefixOperator::Not,
             _ => unreachable!(),
         };
         self.next_token();
@@ -244,25 +244,44 @@ impl Parser {
 mod tests {
     use super::*;
 
+    fn parse(input: &str) -> Program {
+        let lexer = Lexer::new(input);
+        let mut parser = Parser::new(lexer);
+        parser
+            .parse_program()
+            .expect("this program should parse without errors")
+    }
+
+    fn int(value: i64) -> Expression {
+        Expression::Integer { value }
+    }
+
+    fn ident(name: &str) -> Expression {
+        Expression::Identifier {
+            name: name.to_string(),
+        }
+    }
+
+    fn expr_stmt(value: Expression) -> Statement {
+        Statement::Expression { value }
+    }
+
     #[test]
     fn let_statements() {
         let input = "let x = 5;
 let y = 10;
 let foobar = 838383;";
-
-        let lexer = Lexer::new(input);
-        let mut parser = Parser::new(lexer);
-
-        let program = parser
-            .parse_program()
-            .expect("this program should parse without errors");
-        assert_eq!(program.statements.len(), 3);
-
-        let expected = [("x", 5), ("y", 10), ("foobar", 838383)];
-        for (statement, (expected_name, expected_value)) in program.statements.iter().zip(expected)
-        {
-            assert!(test_let_statement(statement, expected_name, expected_value))
-        }
+        let program = parse(input);
+        let let_statement = |name: &str, value: i64| Statement::Let {
+            name: name.to_string(),
+            value: int(value),
+        };
+        let expected = [
+            let_statement("x", 5),
+            let_statement("y", 10),
+            let_statement("foobar", 838383),
+        ];
+        assert_eq!(program.statements, expected)
     }
 
     #[test]
@@ -270,41 +289,103 @@ let foobar = 838383;";
         let input = "return 5;
 return 10;
 return 993322;";
-
-        let lexer = Lexer::new(input);
-        let mut parser = Parser::new(lexer);
-
-        let program = parser
-            .parse_program()
-            .expect("this program should parse without errors");
-        assert_eq!(program.statements.len(), 3);
-
-        let expected = [5, 10, 993322];
-        for (statement, expected_value) in program.statements.iter().zip(expected) {
-            assert!(test_return_statement(statement, expected_value))
-        }
+        let program = parse(input);
+        let return_statement = |value: i64| Statement::Return { value: int(value) };
+        let expected = [
+            return_statement(5),
+            return_statement(10),
+            return_statement(993322),
+        ];
+        assert_eq!(program.statements, expected)
     }
 
-    fn test_let_statement(statement: &Statement, expected_name: &str, expected_value: i64) -> bool {
-        let Statement::Let { name, value } = statement else {
-            return false;
-        };
-        if name != expected_name {
-            return false;
-        }
-        match value {
-            Expression::Integer { value } => value == &expected_value,
-            _ => false,
-        }
+    #[test]
+    fn identifier_expressions() {
+        let input = "foobar;";
+        let program = parse(input);
+        let expected = [expr_stmt(ident("foobar"))];
+        assert_eq!(program.statements, expected);
     }
 
-    fn test_return_statement(statement: &Statement, expected_value: i64) -> bool {
-        let Statement::Return { value } = statement else {
-            return false;
+    #[test]
+    fn integer_literal_expressions() {
+        let input = "5;";
+        let program = parse(input);
+        let expected = [expr_stmt(int(5))];
+        assert_eq!(program.statements, expected);
+    }
+
+    #[test]
+    fn prefix_expressions() {
+        let input = "!5;
+-15;";
+        let program = parse(input);
+        let prefix_stmt = |operator: PrefixOperator, operand: i64| {
+            expr_stmt(Expression::Prefix {
+                operator,
+                right: Box::new(int(operand)),
+            })
         };
-        match value {
-            Expression::Integer { value } => value == &expected_value,
-            _ => false,
+        let expected = [
+            prefix_stmt(PrefixOperator::Not, 5),
+            prefix_stmt(PrefixOperator::Neg, 15),
+        ];
+        assert_eq!(program.statements, expected);
+    }
+
+    #[test]
+    fn infix_expressions() {
+        let input = "5 + 5;
+5 - 5;
+5 * 5;
+5 / 5;
+5 > 5;
+5 < 5;
+5 == 5;
+5 != 5;";
+        let program = parse(input);
+        let infix_stmt = |operator: InfixOperator| {
+            expr_stmt(Expression::Infix {
+                left: Box::new(int(5)),
+                operator,
+                right: Box::new(int(5)),
+            })
+        };
+        let expected = [
+            infix_stmt(InfixOperator::Add),
+            infix_stmt(InfixOperator::Sub),
+            infix_stmt(InfixOperator::Mul),
+            infix_stmt(InfixOperator::Div),
+            infix_stmt(InfixOperator::Gt),
+            infix_stmt(InfixOperator::Lt),
+            infix_stmt(InfixOperator::Eq),
+            infix_stmt(InfixOperator::NotEq),
+        ];
+        assert_eq!(program.statements, expected);
+    }
+
+    #[test]
+    fn operator_precedence() {
+        let cases = [
+            ("-a * b", "((-a) * b)"),
+            ("!-a", "(!(-a))"),
+            ("a + b + c", "((a + b) + c)"),
+            ("a + b - c", "((a + b) - c)"),
+            ("a * b * c", "((a * b) * c)"),
+            ("a * b / c", "((a * b) / c)"),
+            ("a + b / c", "(a + (b / c))"),
+            ("a + b * c + d / e - f", "(((a + (b * c)) + (d / e)) - f)"),
+            ("3 + 4; -5 * 5", "(3 + 4)((-5) * 5)"),
+            ("5 > 4 == 3 < 4", "((5 > 4) == (3 < 4))"),
+            ("5 < 4 != 3 > 4", "((5 < 4) != (3 > 4))"),
+            (
+                "3 + 4 * 5 == 3 * 1 + 4 * 5",
+                "((3 + (4 * 5)) == ((3 * 1) + (4 * 5)))",
+            ),
+        ];
+        for (input, expected) in cases {
+            let program = parse(input);
+            assert_eq!(program.to_string(), expected, "input: {input}");
         }
     }
 }

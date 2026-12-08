@@ -1,6 +1,6 @@
 use std::fmt;
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub enum Statement {
     Let { name: String, value: Expression },
     Return { value: Expression },
@@ -17,57 +17,7 @@ impl fmt::Display for Statement {
     }
 }
 
-#[derive(Debug)]
-pub enum PrefixOperator {
-    Minus,
-    Bang,
-}
-
-impl fmt::Display for PrefixOperator {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "{}",
-            match self {
-                PrefixOperator::Minus => "-",
-                PrefixOperator::Bang => "!",
-            }
-        )
-    }
-}
-
-#[derive(Debug)]
-pub enum InfixOperator {
-    Add,
-    Sub,
-    Mul,
-    Div,
-    Gt,
-    Lt,
-    Eq,
-    NotEq,
-}
-
-impl fmt::Display for InfixOperator {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "{}",
-            match self {
-                InfixOperator::Add => "+",
-                InfixOperator::Sub => "-",
-                InfixOperator::Mul => "*",
-                InfixOperator::Div => "/",
-                InfixOperator::Gt => ">",
-                InfixOperator::Lt => "<",
-                InfixOperator::Eq => "==",
-                InfixOperator::NotEq => "!=",
-            }
-        )
-    }
-}
-
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub enum Expression {
     Integer {
         value: i64,
@@ -111,6 +61,56 @@ impl fmt::Display for Program {
             write!(f, "{statement}")?;
         }
         Ok(())
+    }
+}
+
+#[derive(Debug, PartialEq)]
+pub enum PrefixOperator {
+    Neg,
+    Not,
+}
+
+impl fmt::Display for PrefixOperator {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "{}",
+            match self {
+                PrefixOperator::Neg => "-",
+                PrefixOperator::Not => "!",
+            }
+        )
+    }
+}
+
+#[derive(Debug, PartialEq)]
+pub enum InfixOperator {
+    Add,
+    Sub,
+    Mul,
+    Div,
+    Gt,
+    Lt,
+    Eq,
+    NotEq,
+}
+
+impl fmt::Display for InfixOperator {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "{}",
+            match self {
+                InfixOperator::Add => "+",
+                InfixOperator::Sub => "-",
+                InfixOperator::Mul => "*",
+                InfixOperator::Div => "/",
+                InfixOperator::Gt => ">",
+                InfixOperator::Lt => "<",
+                InfixOperator::Eq => "==",
+                InfixOperator::NotEq => "!=",
+            }
+        )
     }
 }
 
