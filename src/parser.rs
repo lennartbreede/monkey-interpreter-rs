@@ -10,6 +10,7 @@ pub enum ParseError {
     ExpectedToken { expected: Token, found: Token },
     ExpectedIdentifier { found: Token },
     ExpectedExpression { found: Token },
+    ExpectedCommaOrRParen { found: Token },
     IntegerTooLarge { literal: String },
 }
 
@@ -18,15 +19,18 @@ impl fmt::Display for ParseError {
         match self {
             ParseError::ExpectedToken { expected, found } => write!(
                 f,
-                "expected next token to be {expected}, got {found} instead"
+                "expected next token to be `{expected}`, got `{found}` instead"
             ),
             ParseError::ExpectedIdentifier { found } => {
-                write!(f, "expected next token to be IDENT, got {found} instead")
+                write!(f, "expected next token to be IDENT, got `{found}` instead")
             }
             ParseError::ExpectedExpression { found } => {
-                write!(f, "expected expression, got {found} instead")
+                write!(f, "expected expression, got `{found}` instead")
             }
-            ParseError::IntegerTooLarge { literal } => write!(f, "integer {literal} too large"),
+            ParseError::ExpectedCommaOrRParen { found } => {
+                write!(f, "expected `,` or `)`, got `{found}` instead")
+            }
+            ParseError::IntegerTooLarge { literal } => write!(f, "integer `{literal}` too large"),
         }
     }
 }
@@ -140,6 +144,7 @@ impl Parser {
             Token::Bang | Token::Minus => self.parse_prefix_expression(),
             Token::LParen => self.parse_grouped_expression(),
             Token::If => self.parse_if_expression(),
+            Token::Function => self.parse_function_expression(),
             _ => Err(ParseError::ExpectedExpression {
                 found: self.curr.clone(),
             }),
@@ -204,6 +209,35 @@ impl Parser {
             consequence,
             alternative,
         })
+    }
+
+    fn parse_function_expression(&mut self) -> Result<Expression, ParseError> {
+        debug_assert_eq!(self.curr, Token::Function);
+        self.advance();
+        let parameters = self.parse_parameters()?;
+        let body = self.parse_block()?;
+        Ok(Expression::Function { parameters, body })
+    }
+
+    fn parse_parameters(&mut self) -> Result<Vec<String>, ParseError> {
+        self.expect(Token::LParen)?;
+        let mut parameters = Vec::new();
+        if self.curr != Token::RParen {
+            loop {
+                parameters.push(self.expect_ident()?);
+                match self.curr {
+                    Token::Comma => self.advance(),
+                    Token::RParen => break,
+                    _ => {
+                        return Err(ParseError::ExpectedCommaOrRParen {
+                            found: self.curr.clone(),
+                        });
+                    }
+                }
+            }
+        }
+        self.expect(Token::RParen)?;
+        Ok(parameters)
     }
 
     fn parse_block(&mut self) -> Result<BlockStatement, ParseError> {
@@ -328,6 +362,18 @@ mod tests {
         }
     }
 
+    fn function(parameters: Vec<String>, body: BlockStatement) -> Expression {
+        Expression::Function { parameters, body }
+    }
+
+    fn block(statements: Vec<Statement>) -> BlockStatement {
+        BlockStatement { statements }
+    }
+
+    fn empty_block() -> BlockStatement {
+        block(Vec::new())
+    }
+
     fn expr_stmt(value: Expression) -> Statement {
         Statement::Expression(value)
     }
@@ -343,13 +389,16 @@ mod tests {
     fn if_stmt(alternative: Option<&str>) -> Statement {
         expr_stmt(Expression::If {
             condition: Box::new(infix(ident("x"), InfixOperator::Lt, ident("y"))),
-            consequence: BlockStatement {
-                statements: vec![expr_stmt(ident("x"))],
-            },
-            alternative: alternative.map(|s| BlockStatement {
-                statements: vec![expr_stmt(ident(s))],
-            }),
+            consequence: block(vec![expr_stmt(ident("x"))]),
+            alternative: alternative.map(|s| block(vec![expr_stmt(ident(s))])),
         })
+    }
+
+    fn function_stmt(parameters: &[&str], body: BlockStatement) -> Statement {
+        expr_stmt(function(
+            parameters.iter().map(|s| s.to_string()).collect(),
+            body,
+        ))
     }
 
     #[test]
@@ -417,6 +466,32 @@ if (x < y) { x } else { y }";
         let program = parse(input);
         let expected = [if_stmt(None), if_stmt(Some("y"))];
         assert_eq!(program.statements, expected);
+    }
+
+    #[test]
+    fn function_expressions() {
+        let program = parse("fn(x, y) { x + y; }");
+        let expected = [function_stmt(
+            &["x", "y"],
+            block(vec![infix_stmt(ident("x"), InfixOperator::Add, ident("y"))]),
+        )];
+        assert_eq!(program.statements, expected);
+    }
+
+    #[test]
+    fn function_parameters() {
+        let cases = [
+            ("fn() {}", vec![function_stmt(&[], empty_block())]),
+            ("fn(x) {}", vec![function_stmt(&["x"], empty_block())]),
+            (
+                "fn(x, y, z) {}",
+                vec![function_stmt(&["x", "y", "z"], empty_block())],
+            ),
+        ];
+        for (input, expected) in cases {
+            let program = parse(input);
+            assert_eq!(program.statements, expected);
+        }
     }
 
     #[test]

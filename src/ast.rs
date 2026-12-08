@@ -36,6 +36,10 @@ pub enum Expression {
         consequence: BlockStatement,
         alternative: Option<BlockStatement>,
     },
+    Function {
+        parameters: Vec<String>,
+        body: BlockStatement,
+    },
 }
 
 impl fmt::Display for Expression {
@@ -60,6 +64,9 @@ impl fmt::Display for Expression {
                     write!(f, " else {{ {alternative} }}")?;
                 }
                 Ok(())
+            }
+            Expression::Function { parameters, body } => {
+                write!(f, "fn({}) {body}", parameters.join(", "))
             }
         }
     }
