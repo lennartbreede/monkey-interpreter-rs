@@ -136,6 +136,7 @@ impl Parser {
         match &self.curr {
             Token::Int(_) => self.parse_integer(),
             Token::Ident(_) => self.parse_identifier(),
+            Token::True | Token::False => self.parse_boolean(),
             Token::Bang | Token::Minus => self.parse_prefix_expression(),
             _ => Err(ParseError::ExpectedExpression {
                 found: self.curr.clone(),
@@ -155,6 +156,12 @@ impl Parser {
     fn parse_identifier(&mut self) -> Result<Expression, ParseError> {
         let name = self.expect_ident()?;
         Ok(Expression::Identifier(name))
+    }
+
+    fn parse_boolean(&mut self) -> Result<Expression, ParseError> {
+        let expr = Expression::Boolean(self.curr == Token::True);
+        self.next_token();
+        Ok(expr)
     }
 
     fn parse_prefix_expression(&mut self) -> Result<Expression, ParseError> {
@@ -260,8 +267,27 @@ mod tests {
         Expression::Identifier(name.to_string())
     }
 
+    fn boolean(b: bool) -> Expression {
+        Expression::Boolean(b)
+    }
+
     fn expr_stmt(value: Expression) -> Statement {
         Statement::Expression(value)
+    }
+
+    fn prefix_stmt(operator: PrefixOperator, operand: Expression) -> Statement {
+        expr_stmt(Expression::Prefix {
+            operator,
+            right: Box::new(operand),
+        })
+    }
+
+    fn infix_stmt(left: Expression, operator: InfixOperator, right: Expression) -> Statement {
+        expr_stmt(Expression::Infix {
+            left: Box::new(left),
+            operator,
+            right: Box::new(right),
+        })
     }
 
     #[test]
@@ -314,19 +340,26 @@ return 993322;";
     }
 
     #[test]
+    fn boolean_expressions() {
+        let input = "true;
+false;";
+        let program = parse(input);
+        let expected = [expr_stmt(boolean(true)), expr_stmt(boolean(false))];
+        assert_eq!(program.statements, expected);
+    }
+
+    #[test]
     fn prefix_expressions() {
         let input = "!5;
--15;";
+-15;
+!true;
+!false;";
         let program = parse(input);
-        let prefix_stmt = |operator: PrefixOperator, operand: i64| {
-            expr_stmt(Expression::Prefix {
-                operator,
-                right: Box::new(int(operand)),
-            })
-        };
         let expected = [
-            prefix_stmt(PrefixOperator::Not, 5),
-            prefix_stmt(PrefixOperator::Neg, 15),
+            prefix_stmt(PrefixOperator::Not, int(5)),
+            prefix_stmt(PrefixOperator::Neg, int(15)),
+            prefix_stmt(PrefixOperator::Not, boolean(true)),
+            prefix_stmt(PrefixOperator::Not, boolean(false)),
         ];
         assert_eq!(program.statements, expected);
     }
@@ -340,24 +373,23 @@ return 993322;";
 5 > 5;
 5 < 5;
 5 == 5;
-5 != 5;";
+5 != 5;
+true == true;
+true != false;
+false == false;";
         let program = parse(input);
-        let infix_stmt = |operator: InfixOperator| {
-            expr_stmt(Expression::Infix {
-                left: Box::new(int(5)),
-                operator,
-                right: Box::new(int(5)),
-            })
-        };
         let expected = [
-            infix_stmt(InfixOperator::Add),
-            infix_stmt(InfixOperator::Sub),
-            infix_stmt(InfixOperator::Mul),
-            infix_stmt(InfixOperator::Div),
-            infix_stmt(InfixOperator::Gt),
-            infix_stmt(InfixOperator::Lt),
-            infix_stmt(InfixOperator::Eq),
-            infix_stmt(InfixOperator::NotEq),
+            infix_stmt(int(5), InfixOperator::Add, int(5)),
+            infix_stmt(int(5), InfixOperator::Sub, int(5)),
+            infix_stmt(int(5), InfixOperator::Mul, int(5)),
+            infix_stmt(int(5), InfixOperator::Div, int(5)),
+            infix_stmt(int(5), InfixOperator::Gt, int(5)),
+            infix_stmt(int(5), InfixOperator::Lt, int(5)),
+            infix_stmt(int(5), InfixOperator::Eq, int(5)),
+            infix_stmt(int(5), InfixOperator::NotEq, int(5)),
+            infix_stmt(boolean(true), InfixOperator::Eq, boolean(true)),
+            infix_stmt(boolean(true), InfixOperator::NotEq, boolean(false)),
+            infix_stmt(boolean(false), InfixOperator::Eq, boolean(false)),
         ];
         assert_eq!(program.statements, expected);
     }
@@ -380,6 +412,10 @@ return 993322;";
                 "3 + 4 * 5 == 3 * 1 + 4 * 5",
                 "((3 + (4 * 5)) == ((3 * 1) + (4 * 5)))",
             ),
+            ("true", "true"),
+            ("false", "false"),
+            ("3 > 5 == false", "((3 > 5) == false)"),
+            ("3 < 5 == true", "((3 < 5) == true)"),
         ];
         for (input, expected) in cases {
             let program = parse(input);
