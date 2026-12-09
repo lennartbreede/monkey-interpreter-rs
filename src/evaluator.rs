@@ -1,0 +1,87 @@
+use crate::ast::{Expression, Program, Statement};
+use crate::object::Object;
+
+#[derive(Debug)]
+pub enum EvalError {}
+
+type Result<T> = std::result::Result<T, EvalError>;
+
+pub fn eval(program: &Program) -> Result<Object> {
+    eval_statements(&program.statements)
+}
+
+fn eval_statements(statements: &[Statement]) -> Result<Object> {
+    let mut result = Object::Null;
+    for statement in statements {
+        result = eval_statement(statement)?;
+    }
+    Ok(result)
+}
+
+fn eval_statement(statement: &Statement) -> Result<Object> {
+    match statement {
+        Statement::Let { name: _, value: _ } => todo!(),
+        Statement::Return(_) => todo!(),
+        Statement::Expression(expression) => eval_expression(expression),
+    }
+}
+
+fn eval_expression(expression: &Expression) -> Result<Object> {
+    match expression {
+        Expression::Integer(number) => Ok(Object::Integer(*number)),
+        Expression::Identifier(_) => todo!(),
+        Expression::Prefix {
+            operator: _,
+            operand: _,
+        } => todo!(),
+        Expression::Infix {
+            left: _,
+            operator: _,
+            right: _,
+        } => todo!(),
+        Expression::Boolean(_) => todo!(),
+        Expression::If {
+            condition: _,
+            consequence: _,
+            alternative: _,
+        } => todo!(),
+        Expression::Function {
+            parameters: _,
+            body: _,
+        } => todo!(),
+        Expression::Call {
+            function: _,
+            arguments: _,
+        } => todo!(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+
+    use super::*;
+    use crate::lexer::Lexer;
+    use crate::parser::Parser;
+
+    fn parse(input: &str) -> Program {
+        let lexer = Lexer::new(input);
+        let mut parser = Parser::new(lexer);
+        parser
+            .parse_program()
+            .expect("this program should parse without errors")
+    }
+
+    fn integer(number: i64) -> Object {
+        Object::Integer(number)
+    }
+
+    #[test]
+    fn eval_integer() {
+        let cases = [("5", integer(5)), ("10", integer(10))];
+        for (input, expected) in cases {
+            let program = parse(input);
+            let evaluated = eval(&program).expect("this program should evaluate without errors");
+            assert_eq!(evaluated, expected);
+        }
+    }
+}

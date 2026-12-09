@@ -47,6 +47,7 @@ The user tends toward premature optimization. **Priority is finishing the book.*
 
 - **Parser errors (hybrid):** every parse function returns `Result<_, ParseError>` and propagates with `?`. Only `parse_program` collects errors: on `Err` it pushes onto a `Vec`, skips ahead (e.g. to the next `;`), and continues, returning `Result<Program, Vec<ParseError>>`. Users see all syntax errors at once; no half-built `Program` on failure.
 - `ParseError` is an `enum` with a hand-written `impl Display` (+ `impl std::error::Error`) producing rustc-style messages (``expected `=`, found `5` ``, `Eof` as "end of file"), deliberately deviating from the book. No `anyhow`/`thiserror`. Tests match on variants, not strings.
+- **No value = `Object::Null`:** every program, statement and block evaluates to an `Object` (no `Option<Object>` mirroring Go's `nil`). Empty programs and `let` give `Object::Null`. The REPL decides presentation: it prints nothing when the result is `Object::Null` (like Python's `None`), so `if (false) { 10 }` shows nothing instead of the book's `null`.
 
 ## Progress
 
