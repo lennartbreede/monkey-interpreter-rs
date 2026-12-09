@@ -45,7 +45,7 @@ enum Precedence {
     Sum,         // +, -
     Product,     // *, /
     Prefix,      // -x, !x
-    _Call,       // f(x)
+    Call,        // f(x)
 }
 
 impl Precedence {
@@ -55,6 +55,7 @@ impl Precedence {
             Token::Lt | Token::Gt => Self::LessGreater,
             Token::Plus | Token::Minus => Self::Sum,
             Token::Asterisk | Token::Slash => Self::Product,
+            Token::LParen => Self::Call,
             _ => Self::Lowest,
         }
     }
@@ -137,7 +138,7 @@ impl Parser {
     }
 
     fn parse_prefix(&mut self) -> Result<Expression, ParseError> {
-        match &self.curr {
+        match self.curr {
             Token::Int(_) => self.parse_integer(),
             Token::Ident(_) => self.parse_identifier(),
             Token::True | Token::False => self.parse_boolean(),
@@ -152,7 +153,10 @@ impl Parser {
     }
 
     fn parse_infix(&mut self, left: Expression) -> Result<Expression, ParseError> {
-        self.parse_infix_expression(left)
+        match self.curr {
+            Token::LParen => self.parse_call_expression(left),
+            _ => self.parse_infix_expression(left),
+        }
     }
 
     fn parse_integer(&mut self) -> Result<Expression, ParseError> {
@@ -273,6 +277,31 @@ impl Parser {
             left: Box::new(left),
             operator,
             right: Box::new(right),
+        })
+    }
+
+    fn parse_call_expression(&mut self, left: Expression) -> Result<Expression, ParseError> {
+        debug_assert_eq!(self.curr, Token::LParen);
+        self.advance();
+        let mut arguments = Vec::new();
+        if self.curr != Token::RParen {
+            loop {
+                arguments.push(self.parse_expression(Precedence::Lowest)?);
+                match self.curr {
+                    Token::Comma => self.advance(),
+                    Token::RParen => break,
+                    _ => {
+                        return Err(ParseError::ExpectedCommaOrRParen {
+                            found: self.curr.clone(),
+                        });
+                    }
+                }
+            }
+        }
+        self.expect(Token::RParen)?;
+        Ok(Expression::Call {
+            function: Box::new(left),
+            arguments,
         })
     }
 
@@ -495,6 +524,21 @@ if (x < y) { x } else { y }";
     }
 
     #[test]
+    fn call_expressions() {
+        let input = "add(1, 2 * 3, 4 + 5);";
+        let program = parse(input);
+        let expected = [expr_stmt(Expression::Call {
+            function: Box::new(ident("add")),
+            arguments: vec![
+                int(1),
+                infix(int(2), InfixOperator::Mul, int(3)),
+                infix(int(4), InfixOperator::Add, int(5)),
+            ],
+        })];
+        assert_eq!(program.statements, expected);
+    }
+
+    #[test]
     fn prefix_expressions() {
         let input = "!5;
 -15;
@@ -567,6 +611,15 @@ false == false;";
             ("2 / (5 + 5)", "(2 / (5 + 5))"),
             ("-(5 + 5)", "(-(5 + 5))"),
             ("!(true == true)", "(!(true == true))"),
+            ("a + add(b * c) + d", "((a + add((b * c))) + d)"),
+            (
+                "add(a, b, 1, 2 * 3, 4 + 5, add(6, 7 * 8))",
+                "add(a, b, 1, (2 * 3), (4 + 5), add(6, (7 * 8)))",
+            ),
+            (
+                "add(a + b + c * d / f + g)",
+                "add((((a + b) + ((c * d) / f)) + g))",
+            ),
         ];
         for (input, expected) in cases {
             let program = parse(input);

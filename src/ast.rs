@@ -40,6 +40,10 @@ pub enum Expression {
         parameters: Vec<String>,
         body: BlockStatement,
     },
+    Call {
+        function: Box<Expression>,
+        arguments: Vec<Expression>,
+    },
 }
 
 impl fmt::Display for Expression {
@@ -67,6 +71,20 @@ impl fmt::Display for Expression {
             }
             Expression::Function { parameters, body } => {
                 write!(f, "fn({}) {body}", parameters.join(", "))
+            }
+            Expression::Call {
+                function,
+                arguments,
+            } => {
+                write!(
+                    f,
+                    "{function}({})",
+                    arguments
+                        .iter()
+                        .map(ToString::to_string)
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                )
             }
         }
     }
