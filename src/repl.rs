@@ -15,7 +15,7 @@ const MONKEY_FACE: &str = r#"            __,__
         '._ '-=-' _.'
            '-----'"#;
 
-pub fn start(mut input: impl BufRead, mut output: impl Write) -> io::Result<()> {
+pub fn run(mut input: impl BufRead, mut output: impl Write) -> io::Result<()> {
     let mut line = String::new();
 
     loop {
@@ -29,8 +29,7 @@ pub fn start(mut input: impl BufRead, mut output: impl Write) -> io::Result<()> 
         }
 
         let mut parser = Parser::new(Lexer::new(&line));
-        let program = parser.parse_program();
-        match program {
+        match parser.parse_program() {
             Ok(program) => {
                 for statement in program.statements {
                     writeln!(output, "{statement}")?;

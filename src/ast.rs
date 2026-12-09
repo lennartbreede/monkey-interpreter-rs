@@ -23,7 +23,7 @@ pub enum Expression {
     Identifier(String),
     Prefix {
         operator: PrefixOperator,
-        right: Box<Expression>,
+        operand: Box<Expression>,
     },
     Infix {
         left: Box<Expression>,
@@ -33,12 +33,12 @@ pub enum Expression {
     Boolean(bool),
     If {
         condition: Box<Expression>,
-        consequence: BlockStatement,
-        alternative: Option<BlockStatement>,
+        consequence: Block,
+        alternative: Option<Block>,
     },
     Function {
         parameters: Vec<String>,
-        body: BlockStatement,
+        body: Block,
     },
     Call {
         function: Box<Expression>,
@@ -51,7 +51,7 @@ impl fmt::Display for Expression {
         match self {
             Expression::Integer(value) => write!(f, "{value}"),
             Expression::Identifier(name) => write!(f, "{name}"),
-            Expression::Prefix { operator, right } => write!(f, "({operator}{right})"),
+            Expression::Prefix { operator, operand } => write!(f, "({operator}{operand})"),
             Expression::Infix {
                 left,
                 operator,
@@ -91,24 +91,11 @@ impl fmt::Display for Expression {
 }
 
 #[derive(Debug, PartialEq)]
-pub struct BlockStatement {
+pub struct Block {
     pub statements: Vec<Statement>,
 }
 
-impl fmt::Display for BlockStatement {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        for stmt in &self.statements {
-            write!(f, "{stmt}")?;
-        }
-        Ok(())
-    }
-}
-
-pub struct Program {
-    pub statements: Vec<Statement>,
-}
-
-impl fmt::Display for Program {
+impl fmt::Display for Block {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         for statement in &self.statements {
             write!(f, "{statement}")?;
@@ -117,7 +104,7 @@ impl fmt::Display for Program {
     }
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PrefixOperator {
     Neg,
     Not,
@@ -125,18 +112,14 @@ pub enum PrefixOperator {
 
 impl fmt::Display for PrefixOperator {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "{}",
-            match self {
-                PrefixOperator::Neg => "-",
-                PrefixOperator::Not => "!",
-            }
-        )
+        f.write_str(match self {
+            PrefixOperator::Neg => "-",
+            PrefixOperator::Not => "!",
+        })
     }
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InfixOperator {
     Add,
     Sub,
@@ -150,20 +133,30 @@ pub enum InfixOperator {
 
 impl fmt::Display for InfixOperator {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "{}",
-            match self {
-                InfixOperator::Add => "+",
-                InfixOperator::Sub => "-",
-                InfixOperator::Mul => "*",
-                InfixOperator::Div => "/",
-                InfixOperator::Gt => ">",
-                InfixOperator::Lt => "<",
-                InfixOperator::Eq => "==",
-                InfixOperator::NotEq => "!=",
-            }
-        )
+        f.write_str(match self {
+            InfixOperator::Add => "+",
+            InfixOperator::Sub => "-",
+            InfixOperator::Mul => "*",
+            InfixOperator::Div => "/",
+            InfixOperator::Gt => ">",
+            InfixOperator::Lt => "<",
+            InfixOperator::Eq => "==",
+            InfixOperator::NotEq => "!=",
+        })
+    }
+}
+
+#[derive(Debug, PartialEq)]
+pub struct Program {
+    pub statements: Vec<Statement>,
+}
+
+impl fmt::Display for Program {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        for statement in &self.statements {
+            write!(f, "{statement}")?;
+        }
+        Ok(())
     }
 }
 

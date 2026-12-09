@@ -32,13 +32,28 @@ pub enum Token {
     RBrace,
 
     // Keywords
-    Function,
+    Fn,
     Let,
     True,
     False,
     If,
     Else,
     Return,
+}
+
+impl Token {
+    pub fn keyword(word: &str) -> Option<Token> {
+        match word {
+            "fn" => Some(Token::Fn),
+            "let" => Some(Token::Let),
+            "true" => Some(Token::True),
+            "false" => Some(Token::False),
+            "if" => Some(Token::If),
+            "else" => Some(Token::Else),
+            "return" => Some(Token::Return),
+            _ => None,
+        }
+    }
 }
 
 impl fmt::Display for Token {
@@ -71,7 +86,7 @@ impl fmt::Display for Token {
             Token::LBrace => "{",
             Token::RBrace => "}",
 
-            Token::Function => "fn",
+            Token::Fn => "fn",
             Token::Let => "let",
             Token::True => "true",
             Token::False => "false",
@@ -80,18 +95,5 @@ impl fmt::Display for Token {
             Token::Return => "return",
         };
         f.write_str(text)
-    }
-}
-
-pub fn lookup_ident(ident: &str) -> Token {
-    match ident {
-        "fn" => Token::Function,
-        "let" => Token::Let,
-        "true" => Token::True,
-        "false" => Token::False,
-        "if" => Token::If,
-        "else" => Token::Else,
-        "return" => Token::Return,
-        _ => Token::Ident(ident.to_string()),
     }
 }

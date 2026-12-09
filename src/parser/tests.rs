@@ -23,7 +23,7 @@ fn boolean(b: bool) -> Expression {
 fn prefix(operator: PrefixOperator, operand: Expression) -> Expression {
     Expression::Prefix {
         operator,
-        right: Box::new(operand),
+        operand: Box::new(operand),
     }
 }
 
@@ -35,15 +35,15 @@ fn infix(left: Expression, operator: InfixOperator, right: Expression) -> Expres
     }
 }
 
-fn function(parameters: Vec<String>, body: BlockStatement) -> Expression {
+fn function(parameters: Vec<String>, body: Block) -> Expression {
     Expression::Function { parameters, body }
 }
 
-fn block(statements: Vec<Statement>) -> BlockStatement {
-    BlockStatement { statements }
+fn block(statements: Vec<Statement>) -> Block {
+    Block { statements }
 }
 
-fn empty_block() -> BlockStatement {
+fn empty_block() -> Block {
     block(Vec::new())
 }
 
@@ -78,7 +78,7 @@ fn if_stmt(alternative: Option<&str>) -> Statement {
     })
 }
 
-fn function_stmt(parameters: &[&str], body: BlockStatement) -> Statement {
+fn function_stmt(parameters: &[&str], body: Block) -> Statement {
     expr_stmt(function(
         parameters.iter().map(|s| s.to_string()).collect(),
         body,

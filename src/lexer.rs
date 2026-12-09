@@ -1,4 +1,4 @@
-use crate::token::{Token, lookup_ident};
+use crate::token::Token;
 
 #[derive(Debug)]
 pub struct Lexer {
@@ -44,11 +44,11 @@ impl Lexer {
             ')' => Token::RParen,
             '{' => Token::LBrace,
             '}' => Token::RBrace,
-            c if is_letter(c) => {
-                let literal = self.read_identifier();
-                return lookup_ident(&literal);
+            _ if is_letter(ch) => {
+                let word = self.read_identifier();
+                return Token::keyword(&word).unwrap_or(Token::Ident(word));
             }
-            c if c.is_ascii_digit() => {
+            _ if ch.is_ascii_digit() => {
                 let number = self.read_number();
                 return Token::Int(number);
             }
@@ -100,7 +100,7 @@ impl Iterator for Lexer {
     fn next(&mut self) -> Option<Self::Item> {
         match self.next_token() {
             Token::Eof => None,
-            tok => Some(tok),
+            token => Some(token),
         }
     }
 }
@@ -140,7 +140,7 @@ if (5 < 10) {
         let ident = |s: &str| Ident(s.to_string());
         let int = |s: &str| Int(s.to_string());
 
-        let tests = [
+        let expected = [
             Let,
             ident("five"),
             Assign,
@@ -154,7 +154,7 @@ if (5 < 10) {
             Let,
             ident("add"),
             Assign,
-            Function,
+            Fn,
             LParen,
             ident("x"),
             Comma,
@@ -217,11 +217,10 @@ if (5 < 10) {
             Eof,
             Eof,
         ];
-        let mut l = Lexer::new(input);
-
-        for tt in &tests {
-            let tok = l.next_token();
-            assert_eq!(tt, &tok);
+        let mut lexer = Lexer::new(input);
+        for expected_token in &expected {
+            let token = lexer.next_token();
+            assert_eq!(&token, expected_token);
         }
     }
 }
