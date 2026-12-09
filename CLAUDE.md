@@ -52,7 +52,7 @@ The user tends toward premature optimization. **Priority is finishing the book.*
 
 <!-- Update as chapters are completed. -->
 - [x] 1 Lexing
-- [ ] 2 Parsing
+- [x] 2 Parsing
 - [ ] 3 Evaluation
 - [ ] 4 Extending the interpreter
 - [ ] 5 Macro system (lost chapter, optional)

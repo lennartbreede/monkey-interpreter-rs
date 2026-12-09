@@ -3,6 +3,17 @@ use std::io::{self, BufRead, Write};
 use crate::{lexer::Lexer, parser::Parser};
 
 const PROMPT: &str = ">> ";
+const MONKEY_FACE: &str = r#"            __,__
+   .--.  .-"     "-.  .--.
+  / .. \/  .-. .-.  \/ .. \
+ | |  '|  /   Y   \  |'  | |
+ | \   \  \ 0 | 0 /  /   / |
+  \ '- ,\.-"""""""-./, -' /
+   ''-' /_   ^ ^   _\ '-''
+       |  \._   _./  |
+       \   \ '~' /   /
+        '._ '-=-' _.'
+           '-----'"#;
 
 pub fn start(mut input: impl BufRead, mut output: impl Write) -> io::Result<()> {
     let mut line = String::new();
@@ -26,8 +37,11 @@ pub fn start(mut input: impl BufRead, mut output: impl Write) -> io::Result<()> 
                 }
             }
             Err(errors) => {
+                writeln!(output, "{MONKEY_FACE}")?;
+                writeln!(output, "Woops! We ran into some monkey business here!")?;
+                writeln!(output, " parser errors:")?;
                 for error in errors {
-                    writeln!(output, "error: {error}")?;
+                    writeln!(output, "\t{error}")?;
                 }
             }
         }
