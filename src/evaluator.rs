@@ -29,6 +29,7 @@ fn eval_statement(statement: &Statement) -> Result<Object> {
 fn eval_expression(expression: &Expression) -> Result<Object> {
     match expression {
         Expression::Integer(number) => Ok(Object::Integer(*number)),
+        Expression::Boolean(boolean) => Ok(Object::Boolean(*boolean)),
         Expression::Identifier(_) => todo!(),
         Expression::Prefix {
             operator: _,
@@ -39,7 +40,6 @@ fn eval_expression(expression: &Expression) -> Result<Object> {
             operator: _,
             right: _,
         } => todo!(),
-        Expression::Boolean(_) => todo!(),
         Expression::If {
             condition: _,
             consequence: _,
@@ -58,30 +58,40 @@ fn eval_expression(expression: &Expression) -> Result<Object> {
 
 #[cfg(test)]
 mod tests {
-
     use super::*;
     use crate::lexer::Lexer;
     use crate::parser::Parser;
 
-    fn parse(input: &str) -> Program {
+    fn eval_input(input: &str) -> Object {
         let lexer = Lexer::new(input);
         let mut parser = Parser::new(lexer);
-        parser
+        let program = parser
             .parse_program()
-            .expect("this program should parse without errors")
+            .expect("this program should parse without errors");
+        eval(&program).expect("this program should evaluate without errors")
     }
 
     fn integer(number: i64) -> Object {
         Object::Integer(number)
     }
 
+    fn boolean(boolean: bool) -> Object {
+        Object::Boolean(boolean)
+    }
+
     #[test]
     fn eval_integer() {
         let cases = [("5", integer(5)), ("10", integer(10))];
         for (input, expected) in cases {
-            let program = parse(input);
-            let evaluated = eval(&program).expect("this program should evaluate without errors");
-            assert_eq!(evaluated, expected);
+            assert_eq!(eval_input(input), expected, "input: {input}");
+        }
+    }
+
+    #[test]
+    fn eval_boolean() {
+        let cases = [("true", boolean(true)), ("false", boolean(false))];
+        for (input, expected) in cases {
+            assert_eq!(eval_input(input), expected, "input: {input}");
         }
     }
 }
