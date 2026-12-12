@@ -1,4 +1,4 @@
-use crate::ast::{Expression, PrefixOperator, Program, Statement};
+use crate::ast::{Expression, InfixOperator, PrefixOperator, Program, Statement};
 use crate::object::Object;
 
 #[derive(Debug)]
@@ -39,10 +39,14 @@ fn eval_expression(expression: &Expression) -> Result<Object> {
             }
         }
         Expression::Infix {
-            left: _,
-            operator: _,
-            right: _,
-        } => todo!(),
+            left,
+            operator,
+            right,
+        } => {
+            let left = eval_expression(left)?;
+            let right = eval_expression(right)?;
+            Ok(apply_infix(*operator, left, right))
+        }
         Expression::If {
             condition: _,
             consequence: _,
@@ -71,6 +75,30 @@ fn apply_neg(operand: Object) -> Object {
     match operand {
         Object::Integer(number) => Object::Integer(-number),
         _ => Object::Null,
+    }
+}
+
+fn apply_infix(operator: InfixOperator, left: Object, right: Object) -> Object {
+    match (operator, left, right) {
+        (operator, Object::Integer(left), Object::Integer(right)) => {
+            apply_integer_infix(operator, left, right)
+        }
+        (InfixOperator::Eq, left, right) => Object::Boolean(left == right),
+        (InfixOperator::NotEq, left, right) => Object::Boolean(left != right),
+        _ => Object::Null,
+    }
+}
+
+fn apply_integer_infix(operator: InfixOperator, left: i64, right: i64) -> Object {
+    match operator {
+        InfixOperator::Add => Object::Integer(left + right),
+        InfixOperator::Sub => Object::Integer(left - right),
+        InfixOperator::Mul => Object::Integer(left * right),
+        InfixOperator::Div => Object::Integer(left / right),
+        InfixOperator::Gt => Object::Boolean(left > right),
+        InfixOperator::Lt => Object::Boolean(left < right),
+        InfixOperator::Eq => Object::Boolean(left == right),
+        InfixOperator::NotEq => Object::Boolean(left != right),
     }
 }
 
@@ -104,6 +132,17 @@ mod tests {
             ("10", integer(10)),
             ("-5", integer(-5)),
             ("-10", integer(-10)),
+            ("5 + 5 + 5 + 5 - 10", integer(10)),
+            ("2 * 2 * 2 * 2 * 2", integer(32)),
+            ("-50 + 100 + -50", integer(0)),
+            ("5 * 2 + 10", integer(20)),
+            ("5 + 2 * 10", integer(25)),
+            ("20 + 2 * -10", integer(0)),
+            ("50 / 2 * 2 + 10", integer(60)),
+            ("2 * (5 + 10)", integer(30)),
+            ("3 * 3 * 3 + 10", integer(37)),
+            ("3 * (3 * 3) + 10", integer(37)),
+            ("(5 + 10 * 2 + 15 / 3) * 2 + -10", integer(50)),
         ];
         for (input, expected) in cases {
             assert_eq!(eval_input(input), expected, "input: {input}");
@@ -112,7 +151,27 @@ mod tests {
 
     #[test]
     fn boolean_expressions() {
-        let cases = [("true", boolean(true)), ("false", boolean(false))];
+        let cases = [
+            ("true", boolean(true)),
+            ("false", boolean(false)),
+            ("1 < 2", boolean(true)),
+            ("1 > 2", boolean(false)),
+            ("1 < 1", boolean(false)),
+            ("1 > 1", boolean(false)),
+            ("1 == 1", boolean(true)),
+            ("1 != 1", boolean(false)),
+            ("1 == 2", boolean(false)),
+            ("1 != 2", boolean(true)),
+            ("true == true", boolean(true)),
+            ("false == false", boolean(true)),
+            ("true == false", boolean(false)),
+            ("true != false", boolean(true)),
+            ("false != true", boolean(true)),
+            ("(1 < 2) == true", boolean(true)),
+            ("(1 < 2) == false", boolean(false)),
+            ("(1 > 2) == true", boolean(false)),
+            ("(1 > 2) == false", boolean(true)),
+        ];
         for (input, expected) in cases {
             assert_eq!(eval_input(input), expected, "input: {input}");
         }
