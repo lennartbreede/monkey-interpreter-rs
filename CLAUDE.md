@@ -49,6 +49,17 @@ The user tends toward premature optimization. **Priority is finishing the book.*
 - `ParseError` is an `enum` with a hand-written `impl Display` (+ `impl std::error::Error`) producing rustc-style messages (``expected `=`, found `5` ``, `Eof` as "end of file"), deliberately deviating from the book. No `anyhow`/`thiserror`. Tests match on variants, not strings.
 - **No value = `Object::Null`:** every program, statement and block evaluates to an `Object` (no `Option<Object>` mirroring Go's `nil`). Empty programs and `let` give `Object::Null`. The REPL skips empty input and otherwise prints every result, `null` included, like the book. Known deviation: `let x = 5;` prints `null` (the book prints nothing). Revisit after the book (e.g. distinguishing "no value" from `null`).
 
+## After the book
+
+Deferred on purpose; don't push these before the book is done. Add new ideas here.
+
+- **Evaluator:** division by zero and integer overflow (`+ - * /`, unary `-`) panic → `EvalError`s via `checked_*`. REPL: distinguish "no value" from `null` so `let` doesn't print `null`.
+- **Parser errors:** positions/spans (line, column); dedicated errors for unclosed delimiters, stray `)`, and `Token::Illegal` ("unexpected character"); follow-on errors after recovery inside blocks; `i64::MIN` can't be written as a literal; decide on stricter semicolons and trailing commas.
+- **AST:** pretty printer (`{:#}`).
+- **Tests:** parser error recovery by variant, empty call `add()`, regressions (`if !x)`, `fn(x,)`, `(@ + 1)`, too-large integers); a REPL test with input/output; lexer edge cases (Unicode).
+- **Tooling:** `rustyline` for the REPL; individual `clippy::pedantic` lints if wanted.
+- **Small fix:** the lexer test's `use Token::*` shadows the `Fn` trait (harmless for now).
+
 ## Progress
 
 <!-- Update as chapters are completed. -->
