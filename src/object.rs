@@ -1,6 +1,6 @@
 use std::fmt;
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Clone)]
 pub enum Object {
     Integer(i64),
     Boolean(bool),
@@ -13,6 +13,14 @@ impl Object {
             Object::Integer(_) => true,
             Object::Boolean(value) => *value,
             Object::Null => false,
+        }
+    }
+
+    pub fn type_name(&self) -> &'static str {
+        match self {
+            Object::Integer(_) => "integer",
+            Object::Boolean(_) => "boolean",
+            Object::Null => "null",
         }
     }
 }

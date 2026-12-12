@@ -1,13 +1,61 @@
+use std::fmt;
+
 use crate::ast::{Block, Expression, InfixOperator, PrefixOperator, Program, Statement};
 use crate::object::Object;
 
-#[derive(Debug)]
-pub enum EvalError {}
+#[derive(Debug, PartialEq)]
+pub enum EvalError {
+    TypeMismatch {
+        left: Object,
+        operator: InfixOperator,
+        right: Object,
+    },
+    UnknownPrefixOperator {
+        operator: PrefixOperator,
+        operand: Object,
+    },
+    UnknownInfixOperator {
+        left: Object,
+        operator: InfixOperator,
+        right: Object,
+    },
+}
+
+impl fmt::Display for EvalError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            EvalError::TypeMismatch {
+                left,
+                operator,
+                right,
+            } => write!(
+                f,
+                "type mismatch: {} {operator} {}",
+                left.type_name(),
+                right.type_name()
+            ),
+            EvalError::UnknownPrefixOperator { operator, operand } => {
+                write!(f, "unknown operator: {operator}{}", operand.type_name())
+            }
+            EvalError::UnknownInfixOperator {
+                left,
+                operator,
+                right,
+            } => write!(
+                f,
+                "unknown operator: {} {operator} {}",
+                left.type_name(),
+                right.type_name()
+            ),
+        }
+    }
+}
+
+impl std::error::Error for EvalError {}
 
 #[derive(Debug)]
 enum Unwind {
     Return(Object),
-    #[expect(dead_code, reason = "constructed once EvalError gets variants in 3.8")]
     Error(EvalError),
 }
 
@@ -53,7 +101,7 @@ fn eval_expression(expression: &Expression) -> Result<Object> {
             let operand = eval_expression(operand)?;
             match operator {
                 PrefixOperator::Not => Ok(apply_not(operand)),
-                PrefixOperator::Neg => Ok(apply_neg(operand)),
+                PrefixOperator::Neg => apply_neg(operand).map_err(Unwind::Error),
             }
         }
         Expression::Infix {
@@ -63,7 +111,7 @@ fn eval_expression(expression: &Expression) -> Result<Object> {
         } => {
             let left = eval_expression(left)?;
             let right = eval_expression(right)?;
-            Ok(apply_infix(*operator, left, right))
+            apply_infix(*operator, left, right).map_err(Unwind::Error)
         }
         Expression::If {
             condition,
@@ -94,21 +142,37 @@ fn apply_not(operand: Object) -> Object {
     Object::Boolean(!operand.is_truthy())
 }
 
-fn apply_neg(operand: Object) -> Object {
+fn apply_neg(operand: Object) -> std::result::Result<Object, EvalError> {
     match operand {
-        Object::Integer(number) => Object::Integer(-number),
-        _ => Object::Null,
+        Object::Integer(number) => Ok(Object::Integer(-number)),
+        _ => Err(EvalError::UnknownPrefixOperator {
+            operator: PrefixOperator::Neg,
+            operand,
+        }),
     }
 }
 
-fn apply_infix(operator: InfixOperator, left: Object, right: Object) -> Object {
+fn apply_infix(
+    operator: InfixOperator,
+    left: Object,
+    right: Object,
+) -> std::result::Result<Object, EvalError> {
     match (operator, left, right) {
         (operator, Object::Integer(left), Object::Integer(right)) => {
-            apply_integer_infix(operator, left, right)
+            Ok(apply_integer_infix(operator, left, right))
         }
-        (InfixOperator::Eq, left, right) => Object::Boolean(left == right),
-        (InfixOperator::NotEq, left, right) => Object::Boolean(left != right),
-        _ => Object::Null,
+        (_, left, right) if left.type_name() != right.type_name() => Err(EvalError::TypeMismatch {
+            left,
+            operator,
+            right,
+        }),
+        (InfixOperator::Eq, left, right) => Ok(Object::Boolean(left == right)),
+        (InfixOperator::NotEq, left, right) => Ok(Object::Boolean(left != right)),
+        (_, left, right) => Err(EvalError::UnknownInfixOperator {
+            left,
+            operator,
+            right,
+        }),
     }
 }
 
@@ -131,13 +195,17 @@ mod tests {
     use crate::lexer::Lexer;
     use crate::parser::Parser;
 
-    fn eval_input(input: &str) -> Object {
+    fn try_eval_input(input: &str) -> std::result::Result<Object, EvalError> {
         let lexer = Lexer::new(input);
         let mut parser = Parser::new(lexer);
         let program = parser
             .parse_program()
             .expect("this program should parse without errors");
-        eval(&program).expect("this program should evaluate without errors")
+        eval(&program)
+    }
+
+    fn eval_input(input: &str) -> Object {
+        try_eval_input(input).expect("this program should evaluate without errors")
     }
 
     fn integer(number: i64) -> Object {
@@ -150,6 +218,37 @@ mod tests {
 
     fn null() -> Object {
         Object::Null
+    }
+
+    fn type_mismatch(
+        left: Object,
+        operator: InfixOperator,
+        right: Object,
+    ) -> std::result::Result<Object, EvalError> {
+        Err(EvalError::TypeMismatch {
+            left,
+            operator,
+            right,
+        })
+    }
+
+    fn unknown_prefix_operator(
+        operator: PrefixOperator,
+        operand: Object,
+    ) -> std::result::Result<Object, EvalError> {
+        Err(EvalError::UnknownPrefixOperator { operator, operand })
+    }
+
+    fn unknown_infix_operator(
+        left: Object,
+        operator: InfixOperator,
+        right: Object,
+    ) -> std::result::Result<Object, EvalError> {
+        Err(EvalError::UnknownInfixOperator {
+            left,
+            operator,
+            right,
+        })
     }
 
     #[test]
@@ -254,6 +353,48 @@ mod tests {
         ];
         for (input, expected) in cases {
             assert_eq!(eval_input(input), expected, "input: {input}");
+        }
+    }
+
+    #[test]
+    fn error_handling() {
+        let cases = [
+            (
+                "5 + true;",
+                type_mismatch(integer(5), InfixOperator::Add, boolean(true)),
+            ),
+            (
+                "5 + true; 5;",
+                type_mismatch(integer(5), InfixOperator::Add, boolean(true)),
+            ),
+            (
+                "-true",
+                unknown_prefix_operator(PrefixOperator::Neg, boolean(true)),
+            ),
+            (
+                "true + false;",
+                unknown_infix_operator(boolean(true), InfixOperator::Add, boolean(false)),
+            ),
+            (
+                "5; true + false; 5",
+                unknown_infix_operator(boolean(true), InfixOperator::Add, boolean(false)),
+            ),
+            (
+                "if (10 > 1) { true + false; }",
+                unknown_infix_operator(boolean(true), InfixOperator::Add, boolean(false)),
+            ),
+            (
+                "if (10 > 1) {
+  if (10 > 1) {
+    return true + false;
+  }
+  return 1;
+}",
+                unknown_infix_operator(boolean(true), InfixOperator::Add, boolean(false)),
+            ),
+        ];
+        for (input, expected) in cases {
+            assert_eq!(try_eval_input(input), expected, "input: {input}");
         }
     }
 }

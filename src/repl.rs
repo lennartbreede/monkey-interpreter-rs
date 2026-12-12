@@ -38,7 +38,9 @@ pub fn run(mut input: impl BufRead, mut output: impl Write) -> io::Result<()> {
                 }
                 match eval(&program) {
                     Ok(result) => writeln!(output, "{result}")?,
-                    Err(_) => todo!(),
+                    Err(error) => {
+                        writeln!(output, "error: {error}")?;
+                    }
                 }
             }
             Err(errors) => {
