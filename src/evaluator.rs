@@ -1,4 +1,4 @@
-use crate::ast::{Expression, Program, Statement};
+use crate::ast::{Expression, PrefixOperator, Program, Statement};
 use crate::object::Object;
 
 #[derive(Debug)]
@@ -31,10 +31,13 @@ fn eval_expression(expression: &Expression) -> Result<Object> {
         Expression::Integer(number) => Ok(Object::Integer(*number)),
         Expression::Boolean(boolean) => Ok(Object::Boolean(*boolean)),
         Expression::Identifier(_) => todo!(),
-        Expression::Prefix {
-            operator: _,
-            operand: _,
-        } => todo!(),
+        Expression::Prefix { operator, operand } => {
+            let operand = eval_expression(operand)?;
+            match operator {
+                PrefixOperator::Not => Ok(apply_not(operand)),
+                PrefixOperator::Neg => todo!(),
+            }
+        }
         Expression::Infix {
             left: _,
             operator: _,
@@ -53,6 +56,14 @@ fn eval_expression(expression: &Expression) -> Result<Object> {
             function: _,
             arguments: _,
         } => todo!(),
+    }
+}
+
+fn apply_not(operand: Object) -> Object {
+    match operand {
+        Object::Integer(_) => Object::Boolean(false),
+        Object::Boolean(boolean) => Object::Boolean(!boolean),
+        Object::Null => Object::Boolean(true),
     }
 }
 
@@ -80,7 +91,7 @@ mod tests {
     }
 
     #[test]
-    fn eval_integer() {
+    fn integer_expressions() {
         let cases = [("5", integer(5)), ("10", integer(10))];
         for (input, expected) in cases {
             assert_eq!(eval_input(input), expected, "input: {input}");
@@ -88,8 +99,23 @@ mod tests {
     }
 
     #[test]
-    fn eval_boolean() {
+    fn boolean_expressions() {
         let cases = [("true", boolean(true)), ("false", boolean(false))];
+        for (input, expected) in cases {
+            assert_eq!(eval_input(input), expected, "input: {input}");
+        }
+    }
+
+    #[test]
+    fn not_operator() {
+        let cases = [
+            ("!true", boolean(false)),
+            ("!false", boolean(true)),
+            ("!5", boolean(false)),
+            ("!!true", boolean(true)),
+            ("!!false", boolean(false)),
+            ("!!5", boolean(true)),
+        ];
         for (input, expected) in cases {
             assert_eq!(eval_input(input), expected, "input: {input}");
         }
