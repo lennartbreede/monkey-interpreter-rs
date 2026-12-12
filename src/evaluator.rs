@@ -77,11 +77,7 @@ fn eval_expression(expression: &Expression) -> Result<Object> {
 }
 
 fn apply_not(operand: Object) -> Object {
-    match operand {
-        Object::Integer(_) => Object::Boolean(false),
-        Object::Boolean(boolean) => Object::Boolean(!boolean),
-        Object::Null => Object::Boolean(true),
-    }
+    Object::Boolean(!operand.is_truthy())
 }
 
 fn apply_neg(operand: Object) -> Object {
