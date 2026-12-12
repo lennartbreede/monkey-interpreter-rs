@@ -4,12 +4,23 @@ use crate::object::Object;
 #[derive(Debug)]
 pub enum EvalError {}
 
-type Result<T> = std::result::Result<T, EvalError>;
+#[derive(Debug)]
+enum Unwind {
+    Return(Object),
+    #[expect(dead_code, reason = "constructed once EvalError gets variants in 3.8")]
+    Error(EvalError),
+}
 
-pub fn eval(program: &Program) -> Result<Object> {
+type Result<T> = std::result::Result<T, Unwind>;
+
+pub fn eval(program: &Program) -> std::result::Result<Object, EvalError> {
     let mut result = Object::Null;
     for statement in &program.statements {
-        result = eval_statement(statement)?;
+        result = match eval_statement(statement) {
+            Ok(object) => object,
+            Err(Unwind::Return(object)) => return Ok(object),
+            Err(Unwind::Error(eval_error)) => return Err(eval_error),
+        };
     }
     Ok(result)
 }
@@ -25,7 +36,10 @@ fn eval_block(block: &Block) -> Result<Object> {
 fn eval_statement(statement: &Statement) -> Result<Object> {
     match statement {
         Statement::Let { name: _, value: _ } => todo!(),
-        Statement::Return(_) => todo!(),
+        Statement::Return(value) => {
+            let value = eval_expression(value)?;
+            Err(Unwind::Return(value))
+        }
         Statement::Expression(expression) => eval_expression(expression),
     }
 }
@@ -215,6 +229,28 @@ mod tests {
             ("if (1 > 2) { 10 }", null()),
             ("if (1 > 2) { 10 } else { 20 }", integer(20)),
             ("if (1 < 2) { 10 } else { 20 }", integer(10)),
+        ];
+        for (input, expected) in cases {
+            assert_eq!(eval_input(input), expected, "input: {input}");
+        }
+    }
+
+    #[test]
+    fn return_statements() {
+        let cases = [
+            ("return 10;", integer(10)),
+            ("return 10; 9;", integer(10)),
+            ("return 2 * 5; 9;", integer(10)),
+            ("9; return 2 * 5; 9;", integer(10)),
+            (
+                "if (10 > 1) {
+  if (10 > 1) {
+    return 10;
+  }
+  return 1;
+}",
+                integer(10),
+            ),
         ];
         for (input, expected) in cases {
             assert_eq!(eval_input(input), expected, "input: {input}");
