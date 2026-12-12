@@ -1,4 +1,4 @@
-use crate::ast::{Expression, InfixOperator, PrefixOperator, Program, Statement};
+use crate::ast::{Block, Expression, InfixOperator, PrefixOperator, Program, Statement};
 use crate::object::Object;
 
 #[derive(Debug)]
@@ -7,12 +7,16 @@ pub enum EvalError {}
 type Result<T> = std::result::Result<T, EvalError>;
 
 pub fn eval(program: &Program) -> Result<Object> {
-    eval_statements(&program.statements)
+    let mut result = Object::Null;
+    for statement in &program.statements {
+        result = eval_statement(statement)?;
+    }
+    Ok(result)
 }
 
-fn eval_statements(statements: &[Statement]) -> Result<Object> {
+fn eval_block(block: &Block) -> Result<Object> {
     let mut result = Object::Null;
-    for statement in statements {
+    for statement in &block.statements {
         result = eval_statement(statement)?;
     }
     Ok(result)
@@ -48,10 +52,19 @@ fn eval_expression(expression: &Expression) -> Result<Object> {
             Ok(apply_infix(*operator, left, right))
         }
         Expression::If {
-            condition: _,
-            consequence: _,
-            alternative: _,
-        } => todo!(),
+            condition,
+            consequence,
+            alternative,
+        } => {
+            let condition = eval_expression(condition)?;
+            if condition.is_truthy() {
+                eval_block(consequence)
+            } else if let Some(alternative) = alternative {
+                eval_block(alternative)
+            } else {
+                Ok(Object::Null)
+            }
+        }
         Expression::Function {
             parameters: _,
             body: _,
@@ -125,6 +138,10 @@ mod tests {
         Object::Boolean(boolean)
     }
 
+    fn null() -> Object {
+        Object::Null
+    }
+
     #[test]
     fn integer_expressions() {
         let cases = [
@@ -186,6 +203,22 @@ mod tests {
             ("!!true", boolean(true)),
             ("!!false", boolean(false)),
             ("!!5", boolean(true)),
+        ];
+        for (input, expected) in cases {
+            assert_eq!(eval_input(input), expected, "input: {input}");
+        }
+    }
+
+    #[test]
+    fn if_else_expressions() {
+        let cases = [
+            ("if (true) { 10 }", integer(10)),
+            ("if (false) { 10 }", null()),
+            ("if (1) { 10 }", integer(10)),
+            ("if (1 < 2) { 10 }", integer(10)),
+            ("if (1 > 2) { 10 }", null()),
+            ("if (1 > 2) { 10 } else { 20 }", integer(20)),
+            ("if (1 < 2) { 10 } else { 20 }", integer(10)),
         ];
         for (input, expected) in cases {
             assert_eq!(eval_input(input), expected, "input: {input}");
