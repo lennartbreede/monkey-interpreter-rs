@@ -35,7 +35,7 @@ fn eval_expression(expression: &Expression) -> Result<Object> {
             let operand = eval_expression(operand)?;
             match operator {
                 PrefixOperator::Not => Ok(apply_not(operand)),
-                PrefixOperator::Neg => todo!(),
+                PrefixOperator::Neg => Ok(apply_neg(operand)),
             }
         }
         Expression::Infix {
@@ -67,6 +67,13 @@ fn apply_not(operand: Object) -> Object {
     }
 }
 
+fn apply_neg(operand: Object) -> Object {
+    match operand {
+        Object::Integer(number) => Object::Integer(-number),
+        _ => Object::Null,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -92,7 +99,12 @@ mod tests {
 
     #[test]
     fn integer_expressions() {
-        let cases = [("5", integer(5)), ("10", integer(10))];
+        let cases = [
+            ("5", integer(5)),
+            ("10", integer(10)),
+            ("-5", integer(-5)),
+            ("-10", integer(-10)),
+        ];
         for (input, expected) in cases {
             assert_eq!(eval_input(input), expected, "input: {input}");
         }
