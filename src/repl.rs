@@ -1,6 +1,8 @@
 use std::io::{self, BufRead, Write};
 
-use crate::{evaluator::eval, lexer::Lexer, object::Object, parser::Parser};
+use crate::evaluator::eval;
+use crate::lexer::Lexer;
+use crate::parser::Parser;
 
 const PROMPT: &str = ">> ";
 const MONKEY_FACE: &str = r#"            __,__
@@ -30,14 +32,15 @@ pub fn run(mut input: impl BufRead, mut output: impl Write) -> io::Result<()> {
 
         let mut parser = Parser::new(Lexer::new(&line));
         match parser.parse_program() {
-            Ok(program) => match eval(&program) {
-                Ok(result) => {
-                    if result != Object::Null {
-                        writeln!(output, "{result}")?;
-                    }
+            Ok(program) => {
+                if program.statements.is_empty() {
+                    continue;
                 }
-                Err(_) => todo!(),
-            },
+                match eval(&program) {
+                    Ok(result) => writeln!(output, "{result}")?,
+                    Err(_) => todo!(),
+                }
+            }
             Err(errors) => {
                 writeln!(output, "{MONKEY_FACE}")?;
                 writeln!(output, "Woops! We ran into some monkey business here!")?;
