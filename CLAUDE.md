@@ -47,17 +47,21 @@ The user tends toward premature optimization. **Priority is finishing the book.*
 
 - **Parser errors (hybrid):** every parse function returns `Result<_, ParseError>` and propagates with `?`. Only `parse_program` collects errors: on `Err` it pushes onto a `Vec`, skips ahead (e.g. to the next `;`), and continues, returning `Result<Program, Vec<ParseError>>`. Users see all syntax errors at once; no half-built `Program` on failure.
 - `ParseError` is an `enum` with a hand-written `impl Display` (+ `impl std::error::Error`) producing rustc-style messages (``expected `=`, found `5` ``, `Eof` as "end of file"), deliberately deviating from the book. No `anyhow`/`thiserror`. Tests match on variants, not strings.
-- **No value = `Object::Null`:** every program, statement and block evaluates to an `Object` (no `Option<Object>` mirroring Go's `nil`). Empty programs and `let` give `Object::Null`. The REPL skips empty input and otherwise prints every result, `null` included, like the book. Known deviation: `let x = 5;` prints `null` (the book prints nothing). Revisit after the book (e.g. distinguishing "no value" from `null`).
+- **No value = `Object::Null`:** every program, statement and block evaluates to an `Object` (no `Option<Object>` mirroring Go's `nil`). Empty programs and `let` give `Object::Null`. The REPL skips empty input, prints nothing when the line's last statement is a `let` (like the book's `nil`), and otherwise prints every result, `null` included. Known deviation: a block ending in `let` (`if (true) { let x = 1; }`) prints `null` (the book prints nothing). Proper fix after the book: `Result<Option<Object>>` at the statement level (`let` → `None`), expressions stay `Object`, convert with `.unwrap_or(Object::Null)` where a block's value is used as an expression.
+- **`return` and errors travel on the `Err` side:** the evaluator's internal `Result<T>` uses a private `enum Unwind { Return(Object), Error(EvalError) }`, so `?` propagates both through blocks, `if`s and expressions. `Object` holds only real values (no `ReturnValue`/`Error` variants). `eval` (and, from 3.10, function calls) catch `Unwind::Return`; the public `eval` returns `Result<Object, EvalError>`.
+- **Environment is shared from the start:** `type Env = Rc<RefCell<Environment>>`, passed as `&Env` to every `eval_*` function (3.10 adds `outer: Option<Env>`). Rule: evaluate first, then borrow briefly; never hold a `borrow_mut()` across an `eval_*` call.
+- **Enum variants:** tuple variant when a single payload is obvious (`IdentifierNotFound(String)`, `Integer(i64)`), named fields otherwise.
 
 ## After the book
 
 Deferred on purpose; don't push these before the book is done. Add new ideas here.
 
-- **Evaluator:** division by zero and integer overflow (`+ - * /`, unary `-`) panic → `EvalError`s via `checked_*`. REPL: distinguish "no value" from `null` so `let` doesn't print `null`.
+- **Evaluator:** division by zero and integer overflow (`+ - * /`, unary `-`) panic → `EvalError`s via `checked_*`. Distinguish "no value" from `null` (see the `Object::Null` decision).
 - **Parser errors:** positions/spans (line, column); dedicated errors for unclosed delimiters, stray `)`, and `Token::Illegal` ("unexpected character"); follow-on errors after recovery inside blocks; `i64::MIN` can't be written as a literal; decide on stricter semicolons and trailing commas.
 - **AST:** pretty printer (`{:#}`).
 - **Tests:** parser error recovery by variant, empty call `add()`, regressions (`if !x)`, `fn(x,)`, `(@ + 1)`, too-large integers); a REPL test with input/output; lexer edge cases (Unicode).
 - **Tooling:** `rustyline` for the REPL; individual `clippy::pedantic` lints if wanted.
+- **Memory:** closures stored in the environment that captured it form `Rc` cycles and leak (the book's Go relies on GC). Fine for a REPL; fix with `Weak` or a different design if ever needed.
 - **Small fix:** the lexer test's `use Token::*` shadows the `Fn` trait (harmless for now).
 
 ## Progress

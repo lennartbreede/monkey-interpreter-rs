@@ -1,6 +1,7 @@
 use std::fmt;
 
 use crate::ast::{Block, Expression, InfixOperator, PrefixOperator, Program, Statement};
+use crate::environment::Env;
 use crate::object::Object;
 
 #[derive(Debug, PartialEq)]
@@ -19,6 +20,7 @@ pub enum EvalError {
         operator: InfixOperator,
         right: Object,
     },
+    IdentifierNotFound(String),
 }
 
 impl fmt::Display for EvalError {
@@ -47,6 +49,7 @@ impl fmt::Display for EvalError {
                 left.type_name(),
                 right.type_name()
             ),
+            EvalError::IdentifierNotFound(ident) => write!(f, "identifier not found: {ident}"),
         }
     }
 }
@@ -61,10 +64,10 @@ enum Unwind {
 
 type Result<T> = std::result::Result<T, Unwind>;
 
-pub fn eval(program: &Program) -> std::result::Result<Object, EvalError> {
+pub fn eval(program: &Program, env: &Env) -> std::result::Result<Object, EvalError> {
     let mut result = Object::Null;
     for statement in &program.statements {
-        result = match eval_statement(statement) {
+        result = match eval_statement(statement, env) {
             Ok(object) => object,
             Err(Unwind::Return(object)) => return Ok(object),
             Err(Unwind::Error(eval_error)) => return Err(eval_error),
@@ -73,32 +76,39 @@ pub fn eval(program: &Program) -> std::result::Result<Object, EvalError> {
     Ok(result)
 }
 
-fn eval_block(block: &Block) -> Result<Object> {
+fn eval_block(block: &Block, env: &Env) -> Result<Object> {
     let mut result = Object::Null;
     for statement in &block.statements {
-        result = eval_statement(statement)?;
+        result = eval_statement(statement, env)?;
     }
     Ok(result)
 }
 
-fn eval_statement(statement: &Statement) -> Result<Object> {
+fn eval_statement(statement: &Statement, env: &Env) -> Result<Object> {
     match statement {
-        Statement::Let { name: _, value: _ } => todo!(),
+        Statement::Let { name, value } => {
+            let value = eval_expression(value, env)?;
+            env.borrow_mut().set(name, value);
+            Ok(Object::Null)
+        }
         Statement::Return(value) => {
-            let value = eval_expression(value)?;
+            let value = eval_expression(value, env)?;
             Err(Unwind::Return(value))
         }
-        Statement::Expression(expression) => eval_expression(expression),
+        Statement::Expression(expression) => eval_expression(expression, env),
     }
 }
 
-fn eval_expression(expression: &Expression) -> Result<Object> {
+fn eval_expression(expression: &Expression, env: &Env) -> Result<Object> {
     match expression {
         Expression::Integer(number) => Ok(Object::Integer(*number)),
         Expression::Boolean(boolean) => Ok(Object::Boolean(*boolean)),
-        Expression::Identifier(_) => todo!(),
+        Expression::Identifier(name) => env
+            .borrow()
+            .get(name)
+            .ok_or_else(|| Unwind::Error(EvalError::IdentifierNotFound(name.to_string()))),
         Expression::Prefix { operator, operand } => {
-            let operand = eval_expression(operand)?;
+            let operand = eval_expression(operand, env)?;
             match operator {
                 PrefixOperator::Not => Ok(apply_not(operand)),
                 PrefixOperator::Neg => apply_neg(operand).map_err(Unwind::Error),
@@ -109,8 +119,8 @@ fn eval_expression(expression: &Expression) -> Result<Object> {
             operator,
             right,
         } => {
-            let left = eval_expression(left)?;
-            let right = eval_expression(right)?;
+            let left = eval_expression(left, env)?;
+            let right = eval_expression(right, env)?;
             apply_infix(*operator, left, right).map_err(Unwind::Error)
         }
         Expression::If {
@@ -118,11 +128,11 @@ fn eval_expression(expression: &Expression) -> Result<Object> {
             consequence,
             alternative,
         } => {
-            let condition = eval_expression(condition)?;
+            let condition = eval_expression(condition, env)?;
             if condition.is_truthy() {
-                eval_block(consequence)
+                eval_block(consequence, env)
             } else if let Some(alternative) = alternative {
-                eval_block(alternative)
+                eval_block(alternative, env)
             } else {
                 Ok(Object::Null)
             }
@@ -192,6 +202,7 @@ fn apply_integer_infix(operator: InfixOperator, left: i64, right: i64) -> Object
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::environment::new_env;
     use crate::lexer::Lexer;
     use crate::parser::Parser;
 
@@ -201,7 +212,8 @@ mod tests {
         let program = parser
             .parse_program()
             .expect("this program should parse without errors");
-        eval(&program)
+        let env = new_env();
+        eval(&program, &env)
     }
 
     fn eval_input(input: &str) -> Object {
@@ -357,6 +369,19 @@ mod tests {
     }
 
     #[test]
+    fn let_statements() {
+        let cases = [
+            ("let a = 5; a;", integer(5)),
+            ("let a = 5 * 5; a;", integer(25)),
+            ("let a = 5; let b = a; b;", integer(5)),
+            ("let a = 5; let b = a; let c = a + b + 5; c;", integer(15)),
+        ];
+        for (input, expected) in cases {
+            assert_eq!(eval_input(input), expected, "input: {input}");
+        }
+    }
+
+    #[test]
     fn error_handling() {
         let cases = [
             (
@@ -391,6 +416,10 @@ mod tests {
   return 1;
 }",
                 unknown_infix_operator(boolean(true), InfixOperator::Add, boolean(false)),
+            ),
+            (
+                "foobar",
+                Err(EvalError::IdentifierNotFound("foobar".to_string())),
             ),
         ];
         for (input, expected) in cases {
