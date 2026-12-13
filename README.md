@@ -1,5 +1,7 @@
 # monkey-interpreter-rs
 
+[![status-badge](https://ci.codeberg.org/api/badges/18565/status.svg)](https://ci.codeberg.org/repos/18565)
+
 An interpreter for the Monkey programming language, written in Rust while working through Thorsten Ball's [*Writing an Interpreter in Go*](https://interpreterbook.com).
 
 The goal is a faithful port of the book's interpreter, written as idiomatic Rust rather than a line-by-line translation of the Go code: enums and `match` instead of interfaces and type switches, `Result` and `?` instead of collected error strings, `Option` instead of sentinel values.
