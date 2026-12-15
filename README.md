@@ -10,7 +10,7 @@ The goal is a faithful port of the book's interpreter, written as idiomatic Rust
 
 - [x] Lexer
 - [x] Parser (Pratt parsing)
-- [ ] Evaluator (in progress)
+- [x] Evaluator
 - [ ] Extensions: strings, built-in functions, arrays, hashes
 - [ ] Macro system (the "Lost Chapter")
 

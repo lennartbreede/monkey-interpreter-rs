@@ -1,7 +1,7 @@
 use std::io::{self, BufRead, Write};
 
 use crate::ast::Statement;
-use crate::environment::new_env;
+use crate::environment::new_shared;
 use crate::evaluator::eval;
 use crate::lexer::Lexer;
 use crate::parser::Parser;
@@ -22,7 +22,7 @@ const MONKEY_FACE: &str = r#"            __,__
 pub fn run(mut input: impl BufRead, mut output: impl Write) -> io::Result<()> {
     let mut line = String::new();
 
-    let env = new_env();
+    let env = new_shared();
     loop {
         write!(output, "{PROMPT}")?;
         output.flush()?;
@@ -42,7 +42,7 @@ pub fn run(mut input: impl BufRead, mut output: impl Write) -> io::Result<()> {
                 match eval(&program, &env) {
                     Ok(result) => {
                         if !matches!(program.statements.last(), Some(Statement::Let { .. })) {
-                            writeln!(output, "{result}")?
+                            writeln!(output, "{result}")?;
                         }
                     }
                     Err(error) => {

@@ -1,7 +1,8 @@
 use std::fmt;
+use std::rc::Rc;
 
 use crate::ast::{Block, Expression, InfixOperator, PrefixOperator, Program, Statement};
-use crate::environment::Env;
+use crate::environment::{Env, new_enclosed};
 use crate::object::Object;
 
 #[derive(Debug, PartialEq)]
@@ -21,6 +22,7 @@ pub enum EvalError {
         right: Object,
     },
     IdentifierNotFound(String),
+    NotAFunction(Object),
 }
 
 impl fmt::Display for EvalError {
@@ -50,6 +52,7 @@ impl fmt::Display for EvalError {
                 right.type_name()
             ),
             EvalError::IdentifierNotFound(ident) => write!(f, "identifier not found: {ident}"),
+            EvalError::NotAFunction(object) => write!(f, "not a function: {}", object.type_name()),
         }
     }
 }
@@ -137,15 +140,45 @@ fn eval_expression(expression: &Expression, env: &Env) -> Result<Object> {
                 Ok(Object::Null)
             }
         }
-        Expression::Function {
-            parameters: _,
-            body: _,
-        } => todo!(),
+        Expression::Function { parameters, body } => Ok(Object::Function {
+            parameters: parameters.clone(),
+            body: body.clone(),
+            env: Rc::clone(env),
+        }),
         Expression::Call {
-            function: _,
-            arguments: _,
-        } => todo!(),
+            function,
+            arguments,
+        } => {
+            let function = eval_expression(function, env)?;
+            let arguments = eval_expressions(arguments, env)?;
+
+            let Object::Function {
+                parameters,
+                body,
+                env: captured,
+            } = function
+            else {
+                return Err(Unwind::Error(EvalError::NotAFunction(function)));
+            };
+
+            let inner = new_enclosed(captured);
+            for (name, value) in parameters.iter().zip(arguments) {
+                inner.borrow_mut().set(name, value);
+            }
+            match eval_block(&body, &inner) {
+                Err(Unwind::Return(object)) => Ok(object),
+                other => other,
+            }
+        }
     }
+}
+
+fn eval_expressions(expressions: &[Expression], env: &Env) -> Result<Vec<Object>> {
+    let mut result = Vec::with_capacity(expressions.len());
+    for expression in expressions {
+        result.push(eval_expression(expression, env)?);
+    }
+    Ok(result)
 }
 
 fn apply_not(operand: Object) -> Object {
@@ -202,18 +235,26 @@ fn apply_integer_infix(operator: InfixOperator, left: i64, right: i64) -> Object
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::environment::new_env;
+    use crate::environment::new_shared;
     use crate::lexer::Lexer;
     use crate::parser::Parser;
 
-    fn try_eval_input(input: &str) -> std::result::Result<Object, EvalError> {
+    fn try_eval_input_with_env(input: &str, env: &Env) -> std::result::Result<Object, EvalError> {
         let lexer = Lexer::new(input);
         let mut parser = Parser::new(lexer);
         let program = parser
             .parse_program()
             .expect("this program should parse without errors");
-        let env = new_env();
-        eval(&program, &env)
+        eval(&program, env)
+    }
+
+    fn try_eval_input(input: &str) -> std::result::Result<Object, EvalError> {
+        let env = new_shared();
+        try_eval_input_with_env(input, &env)
+    }
+
+    fn eval_input_with_env(input: &str, env: &Env) -> Object {
+        try_eval_input_with_env(input, env).expect("this program should evaluate without errors")
     }
 
     fn eval_input(input: &str) -> Object {
@@ -379,6 +420,66 @@ mod tests {
         for (input, expected) in cases {
             assert_eq!(eval_input(input), expected, "input: {input}");
         }
+    }
+
+    #[test]
+    fn function_objects() {
+        let env = new_shared();
+        let cases = [(
+            "fn(x) { x + 2; };",
+            Object::Function {
+                parameters: vec!["x".to_string()],
+                body: Block {
+                    statements: vec![Statement::Expression(Expression::Infix {
+                        left: Box::new(Expression::Identifier("x".to_string())),
+                        operator: InfixOperator::Add,
+                        right: Box::new(Expression::Integer(2)),
+                    })],
+                },
+                env: Rc::clone(&env),
+            },
+        )];
+        for (input, expected) in cases {
+            assert_eq!(eval_input_with_env(input, &env), expected, "input: {input}");
+        }
+    }
+
+    #[test]
+    fn function_application() {
+        let cases = [
+            ("let identity = fn(x) { x; }; identity(5);", integer(5)),
+            (
+                "let identity = fn(x) { return x; }; identity(5);",
+                integer(5),
+            ),
+            ("let double = fn(x) { x * 2; }; double(5);", integer(10)),
+            ("let add = fn(x, y) { x + y; }; add(5, 5);", integer(10)),
+            (
+                "let add = fn(x, y) { x + y; }; add(5 + 5, add(5, 5));",
+                integer(20),
+            ),
+            ("fn(x) { x; }(5)", integer(5)),
+            // Not in the book: arguments must be evaluated in the caller's
+            // environment, not in the callee's.
+            (
+                "let f = fn(a) { a; }; let g = fn(b) { f(b); }; g(5);",
+                integer(5),
+            ),
+        ];
+        for (input, expected) in cases {
+            assert_eq!(eval_input(input), expected, "input: {input}");
+        }
+    }
+
+    #[test]
+    fn closures() {
+        let input = "let newAdder = fn(x) {
+  fn(y) { x + y };
+};
+
+let addTwo = newAdder(2);
+addTwo(2);";
+        assert_eq!(eval_input(input), integer(4));
     }
 
     #[test]

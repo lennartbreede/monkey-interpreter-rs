@@ -69,6 +69,6 @@ Deferred on purpose; don't push these before the book is done. Add new ideas her
 <!-- Update as chapters are completed. -->
 - [x] 1 Lexing
 - [x] 2 Parsing
-- [ ] 3 Evaluation
+- [x] 3 Evaluation
 - [ ] 4 Extending the interpreter
 - [ ] 5 Macro system (lost chapter, optional)
