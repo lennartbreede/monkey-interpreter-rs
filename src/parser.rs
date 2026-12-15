@@ -41,6 +41,12 @@ impl Parser {
         Self { lexer, current }
     }
 
+    /// Parses the whole input into a [`Program`].
+    ///
+    /// # Errors
+    ///
+    /// Returns every [`ParseError`] found. After an error, parsing skips to
+    /// the next `;` and continues, so one call reports all syntax errors.
     pub fn parse_program(&mut self) -> Result<Program, Vec<ParseError>> {
         let mut statements = Vec::new();
         let mut errors = Vec::new();

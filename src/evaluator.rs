@@ -1,8 +1,9 @@
 use std::fmt;
+use std::mem;
 use std::rc::Rc;
 
 use crate::ast::{Block, Expression, InfixOperator, PrefixOperator, Program, Statement};
-use crate::environment::{Env, new_enclosed};
+use crate::environment::{self, Env};
 use crate::object::Object;
 
 #[derive(Debug, PartialEq)]
@@ -65,8 +66,26 @@ enum Unwind {
     Error(EvalError),
 }
 
+impl From<EvalError> for Unwind {
+    fn from(error: EvalError) -> Self {
+        Unwind::Error(error)
+    }
+}
+
 type Result<T> = std::result::Result<T, Unwind>;
 
+/// Evaluates `program` in `env` and returns the value of its last statement.
+///
+/// Bindings made by `let` stay in `env`, so the REPL can pass the same
+/// environment for every line. A top-level `return` ends the program early
+/// with its value. An empty program, or one ending in `let`, gives
+/// [`Object::Null`].
+///
+/// # Errors
+///
+/// Returns an [`EvalError`] if evaluation fails, e.g. on a type mismatch, an
+/// unknown operator, an undefined identifier, or a call of something that is
+/// not a function. Evaluation stops at the first error.
 pub fn eval(program: &Program, env: &Env) -> std::result::Result<Object, EvalError> {
     let mut result = Object::Null;
     for statement in &program.statements {
@@ -109,12 +128,12 @@ fn eval_expression(expression: &Expression, env: &Env) -> Result<Object> {
         Expression::Identifier(name) => env
             .borrow()
             .get(name)
-            .ok_or_else(|| Unwind::Error(EvalError::IdentifierNotFound(name.to_string()))),
+            .ok_or_else(|| EvalError::IdentifierNotFound(name.to_string()).into()),
         Expression::Prefix { operator, operand } => {
             let operand = eval_expression(operand, env)?;
             match operator {
                 PrefixOperator::Not => Ok(apply_not(operand)),
-                PrefixOperator::Neg => apply_neg(operand).map_err(Unwind::Error),
+                PrefixOperator::Neg => Ok(apply_neg(operand)?),
             }
         }
         Expression::Infix {
@@ -124,7 +143,7 @@ fn eval_expression(expression: &Expression, env: &Env) -> Result<Object> {
         } => {
             let left = eval_expression(left, env)?;
             let right = eval_expression(right, env)?;
-            apply_infix(*operator, left, right).map_err(Unwind::Error)
+            Ok(apply_infix(*operator, left, right)?)
         }
         Expression::If {
             condition,
@@ -158,10 +177,10 @@ fn eval_expression(expression: &Expression, env: &Env) -> Result<Object> {
                 env: captured,
             } = function
             else {
-                return Err(Unwind::Error(EvalError::NotAFunction(function)));
+                return Err(EvalError::NotAFunction(function).into());
             };
 
-            let inner = new_enclosed(captured);
+            let inner = environment::new_enclosed(captured);
             for (name, value) in parameters.iter().zip(arguments) {
                 inner.borrow_mut().set(name, value);
             }
@@ -204,11 +223,13 @@ fn apply_infix(
         (operator, Object::Integer(left), Object::Integer(right)) => {
             Ok(apply_integer_infix(operator, left, right))
         }
-        (_, left, right) if left.type_name() != right.type_name() => Err(EvalError::TypeMismatch {
-            left,
-            operator,
-            right,
-        }),
+        (_, left, right) if mem::discriminant(&left) != mem::discriminant(&right) => {
+            Err(EvalError::TypeMismatch {
+                left,
+                operator,
+                right,
+            })
+        }
         (InfixOperator::Eq, left, right) => Ok(Object::Boolean(left == right)),
         (InfixOperator::NotEq, left, right) => Ok(Object::Boolean(left != right)),
         (_, left, right) => Err(EvalError::UnknownInfixOperator {
@@ -235,7 +256,6 @@ fn apply_integer_infix(operator: InfixOperator, left: i64, right: i64) -> Object
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::environment::new_shared;
     use crate::lexer::Lexer;
     use crate::parser::Parser;
 
@@ -249,7 +269,7 @@ mod tests {
     }
 
     fn try_eval_input(input: &str) -> std::result::Result<Object, EvalError> {
-        let env = new_shared();
+        let env = environment::new_shared();
         try_eval_input_with_env(input, &env)
     }
 
@@ -424,7 +444,7 @@ mod tests {
 
     #[test]
     fn function_objects() {
-        let env = new_shared();
+        let env = environment::new_shared();
         let cases = [(
             "fn(x) { x + 2; };",
             Object::Function {

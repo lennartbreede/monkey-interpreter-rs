@@ -1,7 +1,7 @@
 use std::io::{self, BufRead, Write};
 
 use crate::ast::Statement;
-use crate::environment::new_shared;
+use crate::environment;
 use crate::evaluator::eval;
 use crate::lexer::Lexer;
 use crate::parser::Parser;
@@ -19,10 +19,18 @@ const MONKEY_FACE: &str = r#"            __,__
         '._ '-=-' _.'
            '-----'"#;
 
+/// Runs the read-eval-print loop: reads lines from `input` until end of
+/// input, and writes each result, evaluation error or parse error to
+/// `output`. All lines share one environment, so `let` bindings persist.
+///
+/// # Errors
+///
+/// Returns an error if reading from `input` or writing to `output` fails.
+/// Monkey errors are printed, not returned.
 pub fn run(mut input: impl BufRead, mut output: impl Write) -> io::Result<()> {
     let mut line = String::new();
 
-    let env = new_shared();
+    let env = environment::new_shared();
     loop {
         write!(output, "{PROMPT}")?;
         output.flush()?;
