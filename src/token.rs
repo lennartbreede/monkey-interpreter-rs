@@ -3,10 +3,12 @@ use std::fmt;
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub enum Token {
     Illegal(char),
+    UnterminatedString(String),
     Eof,
 
     Ident(String),
     Int(String),
+    Str(String),
 
     // Operators
     Assign,
@@ -61,9 +63,11 @@ impl fmt::Display for Token {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let text = match self {
             Token::Illegal(c) => return write!(f, "{c}"),
+            Token::UnterminatedString(s) => return write!(f, "\"{s}"),
             Token::Eof => "EOF",
 
             Token::Ident(text) | Token::Int(text) => text.as_str(),
+            Token::Str(text) => return write!(f, "\"{text}\""),
 
             Token::Assign => "=",
             Token::Plus => "+",

@@ -44,6 +44,7 @@ impl Lexer {
             ')' => Token::RParen,
             '{' => Token::LBrace,
             '}' => Token::RBrace,
+            '"' => return self.read_string(),
             _ if is_letter(ch) => {
                 let word = self.read_identifier();
                 return Token::keyword(&word).unwrap_or(Token::Ident(word));
@@ -81,6 +82,20 @@ impl Lexer {
         self.input[start..self.position].iter().collect()
     }
 
+    fn read_string(&mut self) -> Token {
+        self.advance(); // opening quote
+        let start = self.position;
+        while self.current().is_some_and(|c| c != '"') {
+            self.advance();
+        }
+        let contents = self.input[start..self.position].iter().collect();
+        if self.current().is_none() {
+            return Token::UnterminatedString(contents);
+        }
+        self.advance(); // closing quote
+        Token::Str(contents)
+    }
+
     fn current(&self) -> Option<char> {
         self.input.get(self.position).copied()
     }
@@ -116,7 +131,7 @@ mod tests {
 
     #[test]
     fn next_token() {
-        let input = "let five = 5;
+        let input = r#"let five = 5;
 let ten = 10;
 
 let add = fn(x, y) {
@@ -135,10 +150,13 @@ if (5 < 10) {
 
 10 == 10;
 10 != 9;
-";
+"foobar"
+"foo bar"
+"#;
 
         let ident = |s: &str| Ident(s.to_string());
         let int = |s: &str| Int(s.to_string());
+        let string = |s: &str| Str(s.to_string());
 
         let expected = [
             Let,
@@ -214,13 +232,24 @@ if (5 < 10) {
             NotEq,
             int("9"),
             Semicolon,
+            string("foobar"),
+            string("foo bar"),
             Eof,
             Eof,
         ];
         let mut lexer = Lexer::new(input);
-        for expected_token in &expected {
+        for (i, expected_token) in expected.iter().enumerate() {
             let token = lexer.next_token();
-            assert_eq!(&token, expected_token);
+            assert_eq!(&token, expected_token, "token {i}");
         }
+    }
+
+    // Not in the book: the book lexes `"hello` as a normal string.
+    #[test]
+    fn unterminated_string() {
+        let input = r#""hello"#;
+        let lexer = Lexer::new(input);
+        let tokens: Vec<_> = lexer.collect();
+        assert_eq!(tokens, &[Token::UnterminatedString("hello".to_string())])
     }
 }
