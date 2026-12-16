@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use crate::ast::{Block, Expression, InfixOperator, PrefixOperator, Program, Statement};
 use crate::environment::{self, Env};
-use crate::object::Object;
+use crate::object::{Function, Object};
 
 #[derive(Debug, PartialEq)]
 pub enum EvalError {
@@ -167,11 +167,11 @@ fn eval_expression(expression: &Expression, env: &Env) -> Result<Object> {
                 Ok(Object::Null)
             }
         }
-        Expression::Function { parameters, body } => Ok(Object::Function {
+        Expression::Function { parameters, body } => Ok(Object::Function(Rc::new(Function {
             parameters: parameters.clone(),
             body: body.clone(),
             env: Rc::clone(env),
-        }),
+        }))),
         Expression::Call {
             function,
             arguments,
@@ -179,14 +179,15 @@ fn eval_expression(expression: &Expression, env: &Env) -> Result<Object> {
             let function = eval_expression(function, env)?;
             let arguments = eval_expressions(arguments, env)?;
 
-            let Object::Function {
+            let Object::Function(callee) = function else {
+                return Err(EvalError::NotAFunction(function).into());
+            };
+
+            let Function {
                 parameters,
                 body,
                 env: captured,
-            } = function
-            else {
-                return Err(EvalError::NotAFunction(function).into());
-            };
+            } = &*callee;
 
             if parameters.len() != arguments.len() {
                 return Err(EvalError::WrongArgumentCount {
@@ -196,11 +197,11 @@ fn eval_expression(expression: &Expression, env: &Env) -> Result<Object> {
                 .into());
             }
 
-            let inner = environment::new_enclosed(captured);
+            let inner = environment::new_enclosed(Rc::clone(captured));
             for (name, value) in parameters.iter().zip(arguments) {
                 inner.borrow_mut().set(name, value);
             }
-            match eval_block(&body, &inner) {
+            match eval_block(body, &inner) {
                 Err(Unwind::Return(object)) => Ok(object),
                 other => other,
             }
@@ -466,24 +467,43 @@ mod tests {
     }
 
     #[test]
-    fn function_objects() {
+    fn function_object() {
         let env = environment::new_shared();
-        let cases = [(
-            "fn(x) { x + 2; };",
-            Object::Function {
-                parameters: vec!["x".to_string()],
-                body: Block {
-                    statements: vec![Statement::Expression(Expression::Infix {
-                        left: Box::new(Expression::Identifier("x".to_string())),
-                        operator: InfixOperator::Add,
-                        right: Box::new(Expression::Integer(2)),
-                    })],
-                },
-                env: Rc::clone(&env),
-            },
-        )];
+        let Object::Function(function) = eval_input_with_env("fn(x) { x + 2; };", &env) else {
+            panic!("this program should evaluate to a function");
+        };
+
+        assert_eq!(function.parameters, ["x"]);
+        assert_eq!(
+            function.body,
+            Block {
+                statements: vec![Statement::Expression(Expression::Infix {
+                    left: Box::new(Expression::Identifier("x".to_string())),
+                    operator: InfixOperator::Add,
+                    right: Box::new(Expression::Integer(2)),
+                })],
+            }
+        );
+        assert!(
+            Rc::ptr_eq(&function.env, &env),
+            "the function should capture the environment it was created in"
+        );
+    }
+
+    // Not in the book: functions compare by identity, so a function equals
+    // itself (and its copies), but never another function, even an identical
+    // one.
+    #[test]
+    fn function_equality() {
+        let cases = [
+            ("let a = fn() {}; a == a", boolean(true)),
+            ("let a = fn() {}; let b = a; a == b", boolean(true)),
+            ("let a = fn() {}; let b = fn() {}; a == b", boolean(false)),
+            ("let a = fn() {}; let b = fn() {}; a != b", boolean(true)),
+            ("fn() {} == fn() {}", boolean(false)),
+        ];
         for (input, expected) in cases {
-            assert_eq!(eval_input_with_env(input, &env), expected, "input: {input}");
+            assert_eq!(eval_input(input), expected, "input: {input}");
         }
     }
 

@@ -1,18 +1,35 @@
 use std::fmt;
+use std::rc::Rc;
 
 use crate::ast::Block;
 use crate::environment::Env;
+
+#[derive(Debug)]
+pub struct Function {
+    pub parameters: Vec<String>,
+    pub body: Block,
+    pub env: Env,
+}
+
+// Not derived: functions compare by identity, like in the book, so
+// `let a = fn() {}; a == a` is true but two separately created functions
+// are never equal, even with the same parameters and body. This only
+// works because a `Function` always lives behind an `Rc`: cloning an
+// `Object::Function` (as every `Environment::get` does) copies the pointer,
+// not the function, so all copies share one address. `Function` therefore
+// doesn't implement `Clone`.
+impl PartialEq for Function {
+    fn eq(&self, other: &Self) -> bool {
+        std::ptr::eq(self, other)
+    }
+}
 
 #[derive(Debug, PartialEq, Clone)]
 pub enum Object {
     Integer(i64),
     Boolean(bool),
     Null,
-    Function {
-        parameters: Vec<String>,
-        body: Block,
-        env: Env,
-    },
+    Function(Rc<Function>),
 }
 
 impl Object {
@@ -21,7 +38,7 @@ impl Object {
             Object::Integer(_) => true,
             Object::Boolean(value) => *value,
             Object::Null => false,
-            Object::Function { .. } => true,
+            Object::Function(_) => true,
         }
     }
 
@@ -30,7 +47,7 @@ impl Object {
             Object::Integer(_) => "integer",
             Object::Boolean(_) => "boolean",
             Object::Null => "null",
-            Object::Function { .. } => "function",
+            Object::Function(_) => "function",
         }
     }
 }
@@ -41,8 +58,8 @@ impl fmt::Display for Object {
             Object::Integer(number) => write!(f, "{number}"),
             Object::Boolean(boolean) => write!(f, "{boolean}"),
             Object::Null => f.write_str("null"),
-            Object::Function { parameters, .. } => {
-                write!(f, "fn({}) {{ ... }}", parameters.join(", "))
+            Object::Function(function) => {
+                write!(f, "fn({}) {{ ... }}", function.parameters.join(", "))
             }
         }
     }
