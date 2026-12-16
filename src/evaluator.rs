@@ -24,6 +24,10 @@ pub enum EvalError {
     },
     IdentifierNotFound(String),
     NotAFunction(Object),
+    WrongArgumentCount {
+        expected: usize,
+        found: usize,
+    },
 }
 
 impl fmt::Display for EvalError {
@@ -54,6 +58,10 @@ impl fmt::Display for EvalError {
             ),
             EvalError::IdentifierNotFound(ident) => write!(f, "identifier not found: {ident}"),
             EvalError::NotAFunction(object) => write!(f, "not a function: {}", object.type_name()),
+            EvalError::WrongArgumentCount { expected, found } => {
+                let suffix = if *expected == 1 { "" } else { "s" };
+                write!(f, "expected {expected} argument{suffix}, found {found}")
+            }
         }
     }
 }
@@ -179,6 +187,14 @@ fn eval_expression(expression: &Expression, env: &Env) -> Result<Object> {
             else {
                 return Err(EvalError::NotAFunction(function).into());
             };
+
+            if parameters.len() != arguments.len() {
+                return Err(EvalError::WrongArgumentCount {
+                    expected: parameters.len(),
+                    found: arguments.len(),
+                }
+                .into());
+            }
 
             let inner = environment::new_enclosed(captured);
             for (name, value) in parameters.iter().zip(arguments) {
@@ -322,6 +338,13 @@ mod tests {
             operator,
             right,
         })
+    }
+
+    fn wrong_argument_count(
+        expected: usize,
+        found: usize,
+    ) -> std::result::Result<Object, EvalError> {
+        Err(EvalError::WrongArgumentCount { expected, found })
     }
 
     #[test]
@@ -541,6 +564,16 @@ addTwo(2);";
             (
                 "foobar",
                 Err(EvalError::IdentifierNotFound("foobar".to_string())),
+            ),
+            // Not in the book: the book doesn't check the number of
+            // arguments.
+            ("fn(x) { x; }()", wrong_argument_count(1, 0)),
+            ("fn(x) { x; }(42, 27)", wrong_argument_count(1, 2)),
+            ("fn() { 42; }(27)", wrong_argument_count(0, 1)),
+            ("fn(a, b) { a + b; }(42)", wrong_argument_count(2, 1)),
+            (
+                "fn(a, b) { a + b; }(42, 27, 351)",
+                wrong_argument_count(2, 3),
             ),
         ];
         for (input, expected) in cases {
