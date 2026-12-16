@@ -9,6 +9,7 @@ A Rust port of the Monkey interpreter from Thorsten Ball's *Writing an Interpret
 - **Writing directly into files only on explicit request**, and then only for tedious work (large `match` statements, big test tables, repetitive boilerplate). Never for lexer/parser/evaluator logic.
 - Non-code edits are fine when asked (e.g. reordering existing functions, `CLAUDE.md` itself).
 - **When the user is stuck: hints and pointers first.** Escalate to more concrete help (sketches, then code in chat) only if they ask or remain stuck.
+- **Never commit (or push).** The user makes every commit themselves; suggest a commit message instead. If the user ever asks Claude to commit, double-check with them before doing it.
 
 ## Feedback rules
 
