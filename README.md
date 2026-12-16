@@ -24,7 +24,14 @@ Start the REPL:
 cargo run
 ```
 
-The REPL evaluates each line you type. While the evaluator is in progress, it handles integer and boolean literals; parse errors are reported for any input.
+The REPL evaluates each line you type: integer and boolean expressions, conditionals, `let` bindings, functions and closures. Bindings persist from one line to the next. Parse errors and evaluation errors are reported without ending the session.
+
+```
+>> let newAdder = fn(x) { fn(y) { x + y } };
+>> let addTwo = newAdder(2);
+>> addTwo(3)
+5
+```
 
 Run the tests:
 
