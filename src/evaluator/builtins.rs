@@ -10,6 +10,7 @@ pub(super) fn apply(builtin: Builtin, arguments: &[Object]) -> Result<Object, Ev
 fn len(arguments: &[Object]) -> Result<Object, EvalError> {
     match arguments {
         [Object::Str(text)] => Ok(Object::Integer(text.chars().count() as i64)),
+        [Object::Array(array)] => Ok(Object::Integer(array.len() as i64)),
         [other] => Err(EvalError::UnsupportedArgument {
             builtin: Builtin::Len,
             found: other.clone(),

@@ -2,6 +2,7 @@ use std::fmt;
 use std::rc::Rc;
 
 use crate::ast::Block;
+use crate::display;
 use crate::environment::Env;
 
 #[derive(Debug)]
@@ -52,6 +53,7 @@ pub enum Object {
     Null,
     Function(Rc<Function>),
     Builtin(Builtin),
+    Array(Vec<Object>),
 }
 
 impl Object {
@@ -71,6 +73,7 @@ impl Object {
             Object::Null => "null",
             Object::Function(_) => "function",
             Object::Builtin(_) => "builtin",
+            Object::Array(_) => "array",
         }
     }
 }
@@ -86,6 +89,9 @@ impl fmt::Display for Object {
                 write!(f, "fn({}) {{ ... }}", function.parameters.join(", "))
             }
             Object::Builtin(builtin) => write!(f, "builtin function {}", builtin.name()),
+            Object::Array(array) => {
+                write!(f, "[{}]", display::join(array))
+            }
         }
     }
 }

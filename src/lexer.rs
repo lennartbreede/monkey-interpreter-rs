@@ -44,6 +44,8 @@ impl Lexer {
             ')' => Token::RParen,
             '{' => Token::LBrace,
             '}' => Token::RBrace,
+            '[' => Token::LBracket,
+            ']' => Token::RBracket,
             '"' => return self.read_string(),
             _ if is_letter(ch) => {
                 let word = self.read_identifier();
@@ -152,6 +154,7 @@ if (5 < 10) {
 10 != 9;
 "foobar"
 "foo bar"
+[1, 2];
 "#;
 
         let ident = |s: &str| Ident(s.to_string());
@@ -234,6 +237,12 @@ if (5 < 10) {
             Semicolon,
             string("foobar"),
             string("foo bar"),
+            LBracket,
+            int("1"),
+            Comma,
+            int("2"),
+            RBracket,
+            Semicolon,
             Eof,
             Eof,
         ];

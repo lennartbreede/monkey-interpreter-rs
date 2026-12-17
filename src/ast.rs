@@ -1,5 +1,7 @@
 use std::fmt;
 
+use crate::display;
+
 #[derive(Debug, PartialEq, Clone)]
 pub enum Statement {
     Let { name: String, value: Expression },
@@ -22,6 +24,11 @@ pub enum Expression {
     Integer(i64),
     Identifier(String),
     Str(String),
+    Array(Vec<Expression>),
+    Index {
+        left: Box<Expression>,
+        index: Box<Expression>,
+    },
     Prefix {
         operator: PrefixOperator,
         operand: Box<Expression>,
@@ -53,6 +60,10 @@ impl fmt::Display for Expression {
             Expression::Integer(value) => write!(f, "{value}"),
             Expression::Identifier(name) => write!(f, "{name}"),
             Expression::Str(string) => write!(f, "{string}"),
+            Expression::Array(array) => {
+                write!(f, "[{}]", display::join(array))
+            }
+            Expression::Index { left, index } => write!(f, "({left}[{index}])"),
             Expression::Prefix { operator, operand } => write!(f, "({operator}{operand})"),
             Expression::Infix {
                 left,
@@ -78,15 +89,7 @@ impl fmt::Display for Expression {
                 function,
                 arguments,
             } => {
-                write!(
-                    f,
-                    "{function}({})",
-                    arguments
-                        .iter()
-                        .map(ToString::to_string)
-                        .collect::<Vec<_>>()
-                        .join(", ")
-                )
+                write!(f, "{function}({})", display::join(arguments))
             }
         }
     }

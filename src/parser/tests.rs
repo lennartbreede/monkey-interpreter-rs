@@ -89,6 +89,10 @@ fn function_stmt(parameters: &[&str], body: Block) -> Statement {
     ))
 }
 
+fn array_stmt(expressions: &[Expression]) -> Statement {
+    expr_stmt(Expression::Array(expressions.to_vec()))
+}
+
 #[test]
 fn let_statements() {
     let input = "let x = 5;
@@ -247,6 +251,29 @@ false == false;";
 }
 
 #[test]
+fn array() {
+    let input = "[1, 2 * 2, 3 + 3]";
+    let program = parse(input);
+    let expected = [array_stmt(&[
+        int(1),
+        infix(int(2), InfixOperator::Mul, int(2)),
+        infix(int(3), InfixOperator::Add, int(3)),
+    ])];
+    assert_eq!(program.statements, expected);
+}
+
+#[test]
+fn index() {
+    let input = "myArray[1 + 1]";
+    let program = parse(input);
+    let expected = [expr_stmt(Expression::Index {
+        left: Box::new(ident("myArray")),
+        index: Box::new(infix(int(1), InfixOperator::Add, int(1))),
+    })];
+    assert_eq!(program.statements, expected);
+}
+
+#[test]
 fn operator_precedence() {
     let cases = [
         ("-a * b", "((-a) * b)"),
@@ -281,6 +308,14 @@ fn operator_precedence() {
         (
             "add(a + b + c * d / f + g)",
             "add((((a + b) + ((c * d) / f)) + g))",
+        ),
+        (
+            "a * [1, 2, 3, 4][b * c] * d",
+            "((a * ([1, 2, 3, 4][(b * c)])) * d)",
+        ),
+        (
+            "add(a * b[2], b[1], 2 * [1, 2][1])",
+            "add((a * (b[2])), (b[1]), (2 * ([1, 2][1])))",
         ),
     ];
     for (input, expected) in cases {

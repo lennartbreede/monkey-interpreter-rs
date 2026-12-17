@@ -36,6 +36,11 @@ pub enum EvalError {
         builtin: Builtin,
         found: Object,
     },
+    IndexOutOfBounds(i64),
+    UnsupportedIndex {
+        left: Object,
+        index: Object,
+    },
 }
 
 impl fmt::Display for EvalError {
@@ -82,6 +87,15 @@ impl fmt::Display for EvalError {
                     "argument to `{}` not supported, found `{}`",
                     builtin.name(),
                     found.type_name(),
+                )
+            }
+            EvalError::IndexOutOfBounds(index) => write!(f, "index `{index}` out of bounds"),
+            EvalError::UnsupportedIndex { left, index } => {
+                write!(
+                    f,
+                    "cannot index `{}` with `{}`",
+                    left.type_name(),
+                    index.type_name()
                 )
             }
         }
@@ -161,6 +175,19 @@ fn eval_expression(expression: &Expression, env: &Env) -> Result<Object> {
             .get(name)
             .or_else(|| Builtin::lookup(name).map(Object::Builtin))
             .ok_or_else(|| EvalError::UnknownIdentifier(name.clone()).into()),
+        Expression::Array(array) => Ok(Object::Array(eval_expressions(array, env)?)),
+        Expression::Index { left, index } => {
+            let left = eval_expression(left, env)?;
+            let index = eval_expression(index, env)?;
+            match (left, index) {
+                (Object::Array(array), Object::Integer(index)) => usize::try_from(index)
+                    .ok()
+                    .and_then(|i| array.get(i))
+                    .cloned()
+                    .ok_or_else(|| EvalError::IndexOutOfBounds(index).into()),
+                (left, index) => Err(EvalError::UnsupportedIndex { left, index }.into()),
+            }
+        }
         Expression::Prefix { operator, operand } => {
             let operand = eval_expression(operand, env)?;
             match operator {
@@ -327,7 +354,7 @@ mod tests {
         try_eval_input(input).expect("this program should evaluate without errors")
     }
 
-    fn integer(number: i64) -> Object {
+    fn int(number: i64) -> Object {
         Object::Integer(number)
     }
 
@@ -341,6 +368,10 @@ mod tests {
 
     fn null() -> Object {
         Object::Null
+    }
+
+    fn array(values: &[Object]) -> Object {
+        Object::Array(values.to_vec())
     }
 
     fn mismatched_types(
@@ -384,21 +415,21 @@ mod tests {
     #[test]
     fn integer_expressions() {
         let cases = [
-            ("5", integer(5)),
-            ("10", integer(10)),
-            ("-5", integer(-5)),
-            ("-10", integer(-10)),
-            ("5 + 5 + 5 + 5 - 10", integer(10)),
-            ("2 * 2 * 2 * 2 * 2", integer(32)),
-            ("-50 + 100 + -50", integer(0)),
-            ("5 * 2 + 10", integer(20)),
-            ("5 + 2 * 10", integer(25)),
-            ("20 + 2 * -10", integer(0)),
-            ("50 / 2 * 2 + 10", integer(60)),
-            ("2 * (5 + 10)", integer(30)),
-            ("3 * 3 * 3 + 10", integer(37)),
-            ("3 * (3 * 3) + 10", integer(37)),
-            ("(5 + 10 * 2 + 15 / 3) * 2 + -10", integer(50)),
+            ("5", int(5)),
+            ("10", int(10)),
+            ("-5", int(-5)),
+            ("-10", int(-10)),
+            ("5 + 5 + 5 + 5 - 10", int(10)),
+            ("2 * 2 * 2 * 2 * 2", int(32)),
+            ("-50 + 100 + -50", int(0)),
+            ("5 * 2 + 10", int(20)),
+            ("5 + 2 * 10", int(25)),
+            ("20 + 2 * -10", int(0)),
+            ("50 / 2 * 2 + 10", int(60)),
+            ("2 * (5 + 10)", int(30)),
+            ("3 * 3 * 3 + 10", int(37)),
+            ("3 * (3 * 3) + 10", int(37)),
+            ("(5 + 10 * 2 + 15 / 3) * 2 + -10", int(50)),
         ];
         for (input, expected) in cases {
             assert_eq!(eval_input(input), expected, "input: {input}");
@@ -432,6 +463,11 @@ mod tests {
             (r#""a" == "b""#, boolean(false)),
             (r#""a" != "a""#, boolean(false)),
             (r#""a" != "b""#, boolean(true)),
+            // Not in the book: arrays compare by value
+            ("[1, 2, 3] == [1, 2, 3]", boolean(true)),
+            ("[1, 2, 3] == [2, 3]", boolean(false)),
+            ("[1, 2, 3] != [1, 2, 3]", boolean(false)),
+            ("[1, 2, 3] != [2, 3]", boolean(true)),
         ];
         for (input, expected) in cases {
             assert_eq!(eval_input(input), expected, "input: {input}");
@@ -468,13 +504,13 @@ mod tests {
     #[test]
     fn if_else_expressions() {
         let cases = [
-            ("if (true) { 10 }", integer(10)),
+            ("if (true) { 10 }", int(10)),
             ("if (false) { 10 }", null()),
-            ("if (1) { 10 }", integer(10)),
-            ("if (1 < 2) { 10 }", integer(10)),
+            ("if (1) { 10 }", int(10)),
+            ("if (1 < 2) { 10 }", int(10)),
             ("if (1 > 2) { 10 }", null()),
-            ("if (1 > 2) { 10 } else { 20 }", integer(20)),
-            ("if (1 < 2) { 10 } else { 20 }", integer(10)),
+            ("if (1 > 2) { 10 } else { 20 }", int(20)),
+            ("if (1 < 2) { 10 } else { 20 }", int(10)),
         ];
         for (input, expected) in cases {
             assert_eq!(eval_input(input), expected, "input: {input}");
@@ -484,10 +520,10 @@ mod tests {
     #[test]
     fn return_statements() {
         let cases = [
-            ("return 10;", integer(10)),
-            ("return 10; 9;", integer(10)),
-            ("return 2 * 5; 9;", integer(10)),
-            ("9; return 2 * 5; 9;", integer(10)),
+            ("return 10;", int(10)),
+            ("return 10; 9;", int(10)),
+            ("return 2 * 5; 9;", int(10)),
+            ("9; return 2 * 5; 9;", int(10)),
             (
                 "if (10 > 1) {
   if (10 > 1) {
@@ -495,7 +531,7 @@ mod tests {
   }
   return 1;
 }",
-                integer(10),
+                int(10),
             ),
         ];
         for (input, expected) in cases {
@@ -506,10 +542,10 @@ mod tests {
     #[test]
     fn let_statements() {
         let cases = [
-            ("let a = 5; a;", integer(5)),
-            ("let a = 5 * 5; a;", integer(25)),
-            ("let a = 5; let b = a; b;", integer(5)),
-            ("let a = 5; let b = a; let c = a + b + 5; c;", integer(15)),
+            ("let a = 5; a;", int(5)),
+            ("let a = 5 * 5; a;", int(25)),
+            ("let a = 5; let b = a; b;", int(5)),
+            ("let a = 5; let b = a; let c = a + b + 5; c;", int(15)),
         ];
         for (input, expected) in cases {
             assert_eq!(eval_input(input), expected, "input: {input}");
@@ -560,23 +596,20 @@ mod tests {
     #[test]
     fn function_application() {
         let cases = [
-            ("let identity = fn(x) { x; }; identity(5);", integer(5)),
-            (
-                "let identity = fn(x) { return x; }; identity(5);",
-                integer(5),
-            ),
-            ("let double = fn(x) { x * 2; }; double(5);", integer(10)),
-            ("let add = fn(x, y) { x + y; }; add(5, 5);", integer(10)),
+            ("let identity = fn(x) { x; }; identity(5);", int(5)),
+            ("let identity = fn(x) { return x; }; identity(5);", int(5)),
+            ("let double = fn(x) { x * 2; }; double(5);", int(10)),
+            ("let add = fn(x, y) { x + y; }; add(5, 5);", int(10)),
             (
                 "let add = fn(x, y) { x + y; }; add(5 + 5, add(5, 5));",
-                integer(20),
+                int(20),
             ),
-            ("fn(x) { x; }(5)", integer(5)),
+            ("fn(x) { x; }(5)", int(5)),
             // Not in the book: arguments must be evaluated in the caller's
             // environment, not in the callee's.
             (
                 "let f = fn(a) { a; }; let g = fn(b) { f(b); }; g(5);",
-                integer(5),
+                int(5),
             ),
         ];
         for (input, expected) in cases {
@@ -592,23 +625,58 @@ mod tests {
 
 let addTwo = newAdder(2);
 addTwo(2);";
-        assert_eq!(eval_input(input), integer(4));
+        assert_eq!(eval_input(input), int(4));
+    }
+
+    #[test]
+    fn array_expressions() {
+        let cases = [("[1, 2 * 2, 3 + 3]", array(&[int(1), int(4), int(6)]))];
+        for (input, expected) in cases {
+            assert_eq!(eval_input(input), expected, "input: {input}");
+        }
+    }
+
+    #[test]
+    fn array_index() {
+        let cases = [
+            ("[1, 2, 3][0]", Ok(int(1))),
+            ("[1, 2, 3][1]", Ok(int(2))),
+            ("[1, 2, 3][2]", Ok(int(3))),
+            ("let i = 0; [1][i];", Ok(int(1))),
+            ("[1, 2, 3][1 + 1];", Ok(int(3))),
+            ("let myArray = [1, 2, 3]; myArray[2];", Ok(int(3))),
+            (
+                "let myArray = [1, 2, 3]; myArray[0] + myArray[1] + myArray[2];",
+                Ok(int(6)),
+            ),
+            (
+                "let myArray = [1, 2, 3]; let i = myArray[0]; myArray[i]",
+                Ok(int(2)),
+            ),
+            ("[1, 2, 3][3]", Err(EvalError::IndexOutOfBounds(3))),
+            ("[1, 2, 3][-1]", Err(EvalError::IndexOutOfBounds(-1))),
+        ];
+        for (input, expected) in cases {
+            assert_eq!(try_eval_input(input), expected, "input: {input}");
+        }
     }
 
     #[test]
     fn builtins() {
         let cases = [
-            (r#"len("")"#, Ok(integer(0))),
-            (r#"len("four")"#, Ok(integer(4))),
-            (r#"len("hello world")"#, Ok(integer(11))),
+            (r#"len("")"#, Ok(int(0))),
+            (r#"len("four")"#, Ok(int(4))),
+            (r#"len("hello world")"#, Ok(int(11))),
             (
                 r"len(1)",
                 Err(EvalError::UnsupportedArgument {
                     builtin: Builtin::Len,
-                    found: integer(1),
+                    found: int(1),
                 }),
             ),
             (r#"len("one", "two")"#, wrong_argument_count(1, 2)),
+            ("len([1, 2, 3])", Ok(int(3))),
+            ("len([])", Ok(int(0))),
         ];
         for (input, expected) in cases {
             assert_eq!(try_eval_input(input), expected, "input: {input}");
@@ -620,11 +688,11 @@ addTwo(2);";
         let cases = [
             (
                 "5 + true;",
-                mismatched_types(integer(5), InfixOperator::Add, boolean(true)),
+                mismatched_types(int(5), InfixOperator::Add, boolean(true)),
             ),
             (
                 "5 + true; 5;",
-                mismatched_types(integer(5), InfixOperator::Add, boolean(true)),
+                mismatched_types(int(5), InfixOperator::Add, boolean(true)),
             ),
             (
                 "-true",
@@ -668,6 +736,20 @@ addTwo(2);";
             (
                 r#""Hello" - "World""#,
                 unsupported_infix_operator(string("Hello"), InfixOperator::Sub, string("World")),
+            ),
+            (
+                "1[0]",
+                Err(EvalError::UnsupportedIndex {
+                    left: int(1),
+                    index: int(0),
+                }),
+            ),
+            (
+                r#"[1]["a"]"#,
+                Err(EvalError::UnsupportedIndex {
+                    left: Object::Array(vec![int(1)]),
+                    index: string("a"),
+                }),
             ),
         ];
         for (input, expected) in cases {

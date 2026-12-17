@@ -14,6 +14,7 @@ enum Precedence {
     Product,     // *, /
     Prefix,      // -x, !x
     Call,        // f(x)
+    Index,       // [x]
 }
 
 impl Precedence {
@@ -24,7 +25,23 @@ impl Precedence {
             Token::Plus | Token::Minus => Self::Sum,
             Token::Asterisk | Token::Slash => Self::Product,
             Token::LParen => Self::Call,
+            Token::LBracket => Self::Index,
             _ => Self::Lowest,
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+enum Delimiter {
+    Paren,
+    Bracket,
+}
+
+impl Delimiter {
+    fn pair(self) -> (Token, Token) {
+        match self {
+            Self::Paren => (Token::LParen, Token::RParen),
+            Self::Bracket => (Token::LBracket, Token::RBracket),
         }
     }
 }
@@ -117,19 +134,13 @@ impl Parser {
             Token::True | Token::False => self.parse_boolean(),
             Token::Bang | Token::Minus => self.parse_prefix_operator(),
             Token::LParen => self.parse_grouped(),
+            Token::LBracket => self.parse_array(),
             Token::If => self.parse_if(),
             Token::Fn => self.parse_function(),
             Token::UnterminatedString(s) => Err(ParseError::UnterminatedString(s.clone())),
             _ => Err(ParseError::ExpectedExpression {
                 found: self.current.clone(),
             }),
-        }
-    }
-
-    fn parse_infix(&mut self, left: Expression) -> Result<Expression, ParseError> {
-        match self.current {
-            Token::LParen => self.parse_call(left),
-            _ => self.parse_infix_operator(left),
         }
     }
 
@@ -207,30 +218,37 @@ impl Parser {
     fn parse_function(&mut self) -> Result<Expression, ParseError> {
         debug_assert_eq!(self.current, Token::Fn);
         self.advance();
-        let parameters = self.parse_parameters()?;
+        let parameters = self.parse_list(Delimiter::Paren, Self::expect_identifier)?;
         let body = self.parse_block()?;
         Ok(Expression::Function { parameters, body })
     }
 
-    fn parse_parameters(&mut self) -> Result<Vec<String>, ParseError> {
-        self.expect(Token::LParen)?;
-        let mut parameters = Vec::new();
-        if self.current != Token::RParen {
-            loop {
-                parameters.push(self.expect_identifier()?);
-                match self.current {
-                    Token::Comma => self.advance(),
-                    Token::RParen => break,
-                    _ => {
-                        return Err(ParseError::ExpectedCommaOrRParen {
-                            found: self.current.clone(),
-                        });
-                    }
-                }
-            }
+    fn parse_infix(&mut self, left: Expression) -> Result<Expression, ParseError> {
+        match self.current {
+            Token::LParen => self.parse_call(left),
+            Token::LBracket => self.parse_index(left),
+            _ => self.parse_infix_operator(left),
         }
-        self.expect(Token::RParen)?;
-        Ok(parameters)
+    }
+
+    fn parse_call(&mut self, left: Expression) -> Result<Expression, ParseError> {
+        let arguments = self.parse_list(Delimiter::Paren, |parser| {
+            parser.parse_expression(Precedence::Lowest)
+        })?;
+        Ok(Expression::Call {
+            function: Box::new(left),
+            arguments,
+        })
+    }
+
+    fn parse_index(&mut self, left: Expression) -> Result<Expression, ParseError> {
+        self.expect(Token::LBracket)?;
+        let index = self.parse_expression(Precedence::Lowest)?;
+        self.expect(Token::RBracket)?;
+        Ok(Expression::Index {
+            left: Box::new(left),
+            index: Box::new(index),
+        })
     }
 
     fn parse_block(&mut self) -> Result<Block, ParseError> {
@@ -269,34 +287,38 @@ impl Parser {
         })
     }
 
-    fn parse_call(&mut self, left: Expression) -> Result<Expression, ParseError> {
-        let arguments = self.parse_arguments()?;
-        Ok(Expression::Call {
-            function: Box::new(left),
-            arguments,
-        })
+    fn parse_array(&mut self) -> Result<Expression, ParseError> {
+        let array = self.parse_list(Delimiter::Bracket, |parser| {
+            parser.parse_expression(Precedence::Lowest)
+        })?;
+        Ok(Expression::Array(array))
     }
 
-    fn parse_arguments(&mut self) -> Result<Vec<Expression>, ParseError> {
-        debug_assert_eq!(self.current, Token::LParen);
-        self.advance();
-        let mut arguments = Vec::new();
-        if self.current != Token::RParen {
+    fn parse_list<T>(
+        &mut self,
+        delim: Delimiter,
+        parse_item: impl Fn(&mut Self) -> Result<T, ParseError>,
+    ) -> Result<Vec<T>, ParseError> {
+        let (open, close) = delim.pair();
+        self.expect(open)?;
+        let mut list = Vec::new();
+        if self.current != close {
             loop {
-                arguments.push(self.parse_expression(Precedence::Lowest)?);
-                match self.current {
+                list.push(parse_item(self)?);
+                match &self.current {
                     Token::Comma => self.advance(),
-                    Token::RParen => break,
+                    _ if self.current == close => break,
                     _ => {
-                        return Err(ParseError::ExpectedCommaOrRParen {
+                        return Err(ParseError::ExpectedCommaOrClose {
+                            close,
                             found: self.current.clone(),
                         });
                     }
                 }
             }
         }
-        self.expect(Token::RParen)?;
-        Ok(arguments)
+        self.expect(close)?;
+        Ok(list)
     }
 
     fn advance(&mut self) {

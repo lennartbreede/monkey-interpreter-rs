@@ -32,6 +32,8 @@ pub enum Token {
     RParen,
     LBrace,
     RBrace,
+    LBracket,
+    RBracket,
 
     // Keywords
     Fn,
@@ -89,6 +91,8 @@ impl fmt::Display for Token {
             Token::RParen => ")",
             Token::LBrace => "{",
             Token::RBrace => "}",
+            Token::LBracket => "[",
+            Token::RBracket => "]",
 
             Token::Fn => "fn",
             Token::Let => "let",
