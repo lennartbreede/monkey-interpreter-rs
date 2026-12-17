@@ -133,7 +133,7 @@ fn eval_expression(expression: &Expression, env: &Env) -> Result<Object> {
     match expression {
         Expression::Integer(number) => Ok(Object::Integer(*number)),
         Expression::Boolean(boolean) => Ok(Object::Boolean(*boolean)),
-        Expression::Str(_) => todo!(),
+        Expression::Str(text) => Ok(Object::Str(text.clone())),
         Expression::Identifier(name) => env
             .borrow()
             .get(name)
@@ -241,6 +241,9 @@ fn apply_infix(
         (operator, Object::Integer(left), Object::Integer(right)) => {
             Ok(apply_integer_infix(operator, left, right))
         }
+        (InfixOperator::Add, Object::Str(left), Object::Str(right)) => {
+            Ok(Object::Str(left + &right))
+        }
         (_, left, right) if mem::discriminant(&left) != mem::discriminant(&right) => {
             Err(EvalError::TypeMismatch {
                 left,
@@ -305,6 +308,10 @@ mod tests {
 
     fn boolean(boolean: bool) -> Object {
         Object::Boolean(boolean)
+    }
+
+    fn string(text: &str) -> Object {
+        Object::Str(text.to_string())
     }
 
     fn null() -> Object {
@@ -395,10 +402,27 @@ mod tests {
             ("(1 < 2) == false", boolean(false)),
             ("(1 > 2) == true", boolean(false)),
             ("(1 > 2) == false", boolean(true)),
+            // Not in the book: strings compare by value (the book has no == for strings)
+            (r#""a" == "a""#, boolean(true)),
+            (r#""a" == "b""#, boolean(false)),
+            (r#""a" != "a""#, boolean(false)),
+            (r#""a" != "b""#, boolean(true)),
         ];
         for (input, expected) in cases {
             assert_eq!(eval_input(input), expected, "input: {input}");
         }
+    }
+
+    #[test]
+    fn string_expressions() {
+        let input = r#""Hello World!""#;
+        assert_eq!(eval_input(input), string("Hello World!"))
+    }
+
+    #[test]
+    fn string_concatenation() {
+        let input = r#""Hello" + " " + "World!""#;
+        assert_eq!(eval_input(input), string("Hello World!"))
     }
 
     #[test]
@@ -595,6 +619,10 @@ addTwo(2);";
             (
                 "fn(a, b) { a + b; }(42, 27, 351)",
                 wrong_argument_count(2, 3),
+            ),
+            (
+                r#""Hello" - "World""#,
+                unknown_infix_operator(string("Hello"), InfixOperator::Sub, string("World")),
             ),
         ];
         for (input, expected) in cases {
