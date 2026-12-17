@@ -4,7 +4,9 @@ use std::rc::Rc;
 
 use crate::ast::{Block, Expression, InfixOperator, PrefixOperator, Program, Statement};
 use crate::environment::{self, Env};
-use crate::object::{Function, Object};
+use crate::object::{Builtin, Function, Object};
+
+mod builtins;
 
 #[derive(Debug, PartialEq)]
 pub enum EvalError {
@@ -27,6 +29,10 @@ pub enum EvalError {
     WrongArgumentCount {
         expected: usize,
         found: usize,
+    },
+    UnsupportedArgument {
+        builtin: Builtin,
+        found: Object,
     },
 }
 
@@ -61,6 +67,14 @@ impl fmt::Display for EvalError {
             EvalError::WrongArgumentCount { expected, found } => {
                 let suffix = if *expected == 1 { "" } else { "s" };
                 write!(f, "expected {expected} argument{suffix}, found {found}")
+            }
+            EvalError::UnsupportedArgument { builtin, found } => {
+                write!(
+                    f,
+                    "argument to {} not supported, found {}",
+                    builtin.name(),
+                    found.type_name(),
+                )
             }
         }
     }
@@ -137,7 +151,8 @@ fn eval_expression(expression: &Expression, env: &Env) -> Result<Object> {
         Expression::Identifier(name) => env
             .borrow()
             .get(name)
-            .ok_or_else(|| EvalError::IdentifierNotFound(name.to_string()).into()),
+            .or_else(|| Builtin::lookup(name).map(Object::Builtin))
+            .ok_or_else(|| EvalError::IdentifierNotFound(name.clone()).into()),
         Expression::Prefix { operator, operand } => {
             let operand = eval_expression(operand, env)?;
             match operator {
@@ -180,8 +195,10 @@ fn eval_expression(expression: &Expression, env: &Env) -> Result<Object> {
             let function = eval_expression(function, env)?;
             let arguments = eval_expressions(arguments, env)?;
 
-            let Object::Function(callee) = function else {
-                return Err(EvalError::NotAFunction(function).into());
+            let callee = match function {
+                Object::Function(callee) => callee,
+                Object::Builtin(builtin) => return Ok(builtins::apply(builtin, &arguments)?),
+                _ => return Err(EvalError::NotAFunction(function).into()),
             };
 
             let Function {
@@ -568,6 +585,26 @@ mod tests {
 let addTwo = newAdder(2);
 addTwo(2);";
         assert_eq!(eval_input(input), integer(4));
+    }
+
+    #[test]
+    fn builtins() {
+        let cases = [
+            (r#"len("")"#, Ok(integer(0))),
+            (r#"len("four")"#, Ok(integer(4))),
+            (r#"len("hello world")"#, Ok(integer(11))),
+            (
+                r"len(1)",
+                Err(EvalError::UnsupportedArgument {
+                    builtin: Builtin::Len,
+                    found: integer(1),
+                }),
+            ),
+            (r#"len("one", "two")"#, wrong_argument_count(1, 2)),
+        ];
+        for (input, expected) in cases {
+            assert_eq!(try_eval_input(input), expected, "input: {input}");
+        }
     }
 
     #[test]

@@ -24,6 +24,26 @@ impl PartialEq for Function {
     }
 }
 
+#[derive(Debug, PartialEq, Clone, Copy)]
+pub enum Builtin {
+    Len,
+}
+
+impl Builtin {
+    pub fn lookup(name: &str) -> Option<Self> {
+        match name {
+            "len" => Some(Builtin::Len),
+            _ => None,
+        }
+    }
+
+    pub fn name(&self) -> &'static str {
+        match self {
+            Builtin::Len => "len",
+        }
+    }
+}
+
 #[derive(Debug, PartialEq, Clone)]
 pub enum Object {
     Integer(i64),
@@ -31,6 +51,7 @@ pub enum Object {
     Str(String),
     Null,
     Function(Rc<Function>),
+    Builtin(Builtin),
 }
 
 impl Object {
@@ -49,6 +70,7 @@ impl Object {
             Object::Str(_) => "string",
             Object::Null => "null",
             Object::Function(_) => "function",
+            Object::Builtin(_) => "builtin",
         }
     }
 }
@@ -63,6 +85,7 @@ impl fmt::Display for Object {
             Object::Function(function) => {
                 write!(f, "fn({}) {{ ... }}", function.parameters.join(", "))
             }
+            Object::Builtin(builtin) => write!(f, "builtin function {}", builtin.name()),
         }
     }
 }
