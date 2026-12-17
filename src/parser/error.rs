@@ -8,7 +8,7 @@ pub enum ParseError {
     ExpectedIdentifier { found: Token },
     ExpectedExpression { found: Token },
     ExpectedCommaOrRParen { found: Token },
-    IntegerTooLarge { literal: String },
+    IntegerTooLarge(String),
     UnterminatedString(String),
 }
 
@@ -27,8 +27,8 @@ impl fmt::Display for ParseError {
             ParseError::ExpectedCommaOrRParen { found } => {
                 write!(f, "expected `,` or `)`, found {}", describe(found))
             }
-            ParseError::IntegerTooLarge { literal } => write!(f, "integer `{literal}` too large"),
-            ParseError::UnterminatedString(s) => write!(f, "unterminated string \"{s}"),
+            ParseError::IntegerTooLarge(literal) => write!(f, "integer `{literal}` too large"),
+            ParseError::UnterminatedString(s) => write!(f, "unterminated string `\"{s}`"),
         }
     }
 }

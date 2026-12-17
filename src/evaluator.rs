@@ -10,22 +10,24 @@ mod builtins;
 
 #[derive(Debug, PartialEq)]
 pub enum EvalError {
-    TypeMismatch {
+    MismatchedTypes {
         left: Object,
         operator: InfixOperator,
         right: Object,
     },
-    UnknownPrefixOperator {
+    UnsupportedPrefixOperator {
         operator: PrefixOperator,
         operand: Object,
     },
-    UnknownInfixOperator {
+    UnsupportedInfixOperator {
         left: Object,
         operator: InfixOperator,
         right: Object,
     },
-    IdentifierNotFound(String),
-    NotAFunction(Object),
+    UnknownIdentifier(String),
+    ExpectedFunction {
+        found: Object,
+    },
     WrongArgumentCount {
         expected: usize,
         found: usize,
@@ -39,31 +41,37 @@ pub enum EvalError {
 impl fmt::Display for EvalError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            EvalError::TypeMismatch {
+            EvalError::MismatchedTypes {
                 left,
                 operator,
                 right,
             } => write!(
                 f,
-                "type mismatch: {} {operator} {}",
+                "mismatched types: `{}` {operator} `{}`",
                 left.type_name(),
                 right.type_name()
             ),
-            EvalError::UnknownPrefixOperator { operator, operand } => {
-                write!(f, "unknown operator: {operator}{}", operand.type_name())
+            EvalError::UnsupportedPrefixOperator { operator, operand } => {
+                write!(
+                    f,
+                    "cannot apply unary operator `{operator}` to `{}`",
+                    operand.type_name()
+                )
             }
-            EvalError::UnknownInfixOperator {
+            EvalError::UnsupportedInfixOperator {
                 left,
                 operator,
                 right,
             } => write!(
                 f,
-                "unknown operator: {} {operator} {}",
+                "cannot apply binary operator `{operator}` to `{}` and `{}`",
                 left.type_name(),
                 right.type_name()
             ),
-            EvalError::IdentifierNotFound(ident) => write!(f, "identifier not found: {ident}"),
-            EvalError::NotAFunction(object) => write!(f, "not a function: {}", object.type_name()),
+            EvalError::UnknownIdentifier(ident) => write!(f, "cannot find `{ident}` in this scope"),
+            EvalError::ExpectedFunction { found } => {
+                write!(f, "expected function, found `{}`", found.type_name())
+            }
             EvalError::WrongArgumentCount { expected, found } => {
                 let suffix = if *expected == 1 { "" } else { "s" };
                 write!(f, "expected {expected} argument{suffix}, found {found}")
@@ -71,7 +79,7 @@ impl fmt::Display for EvalError {
             EvalError::UnsupportedArgument { builtin, found } => {
                 write!(
                     f,
-                    "argument to {} not supported, found {}",
+                    "argument to `{}` not supported, found `{}`",
                     builtin.name(),
                     found.type_name(),
                 )
@@ -152,7 +160,7 @@ fn eval_expression(expression: &Expression, env: &Env) -> Result<Object> {
             .borrow()
             .get(name)
             .or_else(|| Builtin::lookup(name).map(Object::Builtin))
-            .ok_or_else(|| EvalError::IdentifierNotFound(name.clone()).into()),
+            .ok_or_else(|| EvalError::UnknownIdentifier(name.clone()).into()),
         Expression::Prefix { operator, operand } => {
             let operand = eval_expression(operand, env)?;
             match operator {
@@ -198,7 +206,7 @@ fn eval_expression(expression: &Expression, env: &Env) -> Result<Object> {
             let callee = match function {
                 Object::Function(callee) => callee,
                 Object::Builtin(builtin) => return Ok(builtins::apply(builtin, &arguments)?),
-                _ => return Err(EvalError::NotAFunction(function).into()),
+                _ => return Err(EvalError::ExpectedFunction { found: function }.into()),
             };
 
             let Function {
@@ -242,7 +250,7 @@ fn apply_not(operand: Object) -> Object {
 fn apply_neg(operand: Object) -> std::result::Result<Object, EvalError> {
     match operand {
         Object::Integer(number) => Ok(Object::Integer(-number)),
-        _ => Err(EvalError::UnknownPrefixOperator {
+        _ => Err(EvalError::UnsupportedPrefixOperator {
             operator: PrefixOperator::Neg,
             operand,
         }),
@@ -262,7 +270,7 @@ fn apply_infix(
             Ok(Object::Str(left + &right))
         }
         (_, left, right) if mem::discriminant(&left) != mem::discriminant(&right) => {
-            Err(EvalError::TypeMismatch {
+            Err(EvalError::MismatchedTypes {
                 left,
                 operator,
                 right,
@@ -270,7 +278,7 @@ fn apply_infix(
         }
         (InfixOperator::Eq, left, right) => Ok(Object::Boolean(left == right)),
         (InfixOperator::NotEq, left, right) => Ok(Object::Boolean(left != right)),
-        (_, left, right) => Err(EvalError::UnknownInfixOperator {
+        (_, left, right) => Err(EvalError::UnsupportedInfixOperator {
             left,
             operator,
             right,
@@ -335,31 +343,31 @@ mod tests {
         Object::Null
     }
 
-    fn type_mismatch(
+    fn mismatched_types(
         left: Object,
         operator: InfixOperator,
         right: Object,
     ) -> std::result::Result<Object, EvalError> {
-        Err(EvalError::TypeMismatch {
+        Err(EvalError::MismatchedTypes {
             left,
             operator,
             right,
         })
     }
 
-    fn unknown_prefix_operator(
+    fn unsupported_prefix_operator(
         operator: PrefixOperator,
         operand: Object,
     ) -> std::result::Result<Object, EvalError> {
-        Err(EvalError::UnknownPrefixOperator { operator, operand })
+        Err(EvalError::UnsupportedPrefixOperator { operator, operand })
     }
 
-    fn unknown_infix_operator(
+    fn unsupported_infix_operator(
         left: Object,
         operator: InfixOperator,
         right: Object,
     ) -> std::result::Result<Object, EvalError> {
-        Err(EvalError::UnknownInfixOperator {
+        Err(EvalError::UnsupportedInfixOperator {
             left,
             operator,
             right,
@@ -612,27 +620,27 @@ addTwo(2);";
         let cases = [
             (
                 "5 + true;",
-                type_mismatch(integer(5), InfixOperator::Add, boolean(true)),
+                mismatched_types(integer(5), InfixOperator::Add, boolean(true)),
             ),
             (
                 "5 + true; 5;",
-                type_mismatch(integer(5), InfixOperator::Add, boolean(true)),
+                mismatched_types(integer(5), InfixOperator::Add, boolean(true)),
             ),
             (
                 "-true",
-                unknown_prefix_operator(PrefixOperator::Neg, boolean(true)),
+                unsupported_prefix_operator(PrefixOperator::Neg, boolean(true)),
             ),
             (
                 "true + false;",
-                unknown_infix_operator(boolean(true), InfixOperator::Add, boolean(false)),
+                unsupported_infix_operator(boolean(true), InfixOperator::Add, boolean(false)),
             ),
             (
                 "5; true + false; 5",
-                unknown_infix_operator(boolean(true), InfixOperator::Add, boolean(false)),
+                unsupported_infix_operator(boolean(true), InfixOperator::Add, boolean(false)),
             ),
             (
                 "if (10 > 1) { true + false; }",
-                unknown_infix_operator(boolean(true), InfixOperator::Add, boolean(false)),
+                unsupported_infix_operator(boolean(true), InfixOperator::Add, boolean(false)),
             ),
             (
                 "if (10 > 1) {
@@ -641,11 +649,11 @@ addTwo(2);";
   }
   return 1;
 }",
-                unknown_infix_operator(boolean(true), InfixOperator::Add, boolean(false)),
+                unsupported_infix_operator(boolean(true), InfixOperator::Add, boolean(false)),
             ),
             (
                 "foobar",
-                Err(EvalError::IdentifierNotFound("foobar".to_string())),
+                Err(EvalError::UnknownIdentifier("foobar".to_string())),
             ),
             // Not in the book: the book doesn't check the number of
             // arguments.
@@ -659,7 +667,7 @@ addTwo(2);";
             ),
             (
                 r#""Hello" - "World""#,
-                unknown_infix_operator(string("Hello"), InfixOperator::Sub, string("World")),
+                unsupported_infix_operator(string("Hello"), InfixOperator::Sub, string("World")),
             ),
         ];
         for (input, expected) in cases {

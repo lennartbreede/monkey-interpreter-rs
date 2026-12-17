@@ -137,9 +137,9 @@ impl Parser {
         let Token::Int(number) = &self.current else {
             unreachable!("parse_prefix only dispatches Int here")
         };
-        let value = number.parse().map_err(|_| ParseError::IntegerTooLarge {
-            literal: number.clone(),
-        })?;
+        let value = number
+            .parse()
+            .map_err(|_| ParseError::IntegerTooLarge(number.clone()))?;
         self.advance();
         Ok(Expression::Integer(value))
     }
