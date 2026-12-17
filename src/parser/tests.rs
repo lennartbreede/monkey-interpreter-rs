@@ -20,6 +20,10 @@ fn boolean(b: bool) -> Expression {
     Expression::Boolean(b)
 }
 
+fn string(s: &str) -> Expression {
+    Expression::Str(s.to_string())
+}
+
 fn prefix(operator: PrefixOperator, operand: Expression) -> Expression {
     Expression::Prefix {
         operator,
@@ -135,6 +139,14 @@ fn boolean_expressions() {
 false;";
     let program = parse(input);
     let expected = [expr_stmt(boolean(true)), expr_stmt(boolean(false))];
+    assert_eq!(program.statements, expected);
+}
+
+#[test]
+fn string_expressions() {
+    let input = r#""hello world";"#;
+    let program = parse(input);
+    let expected = [expr_stmt(string("hello world"))];
     assert_eq!(program.statements, expected);
 }
 
@@ -275,4 +287,16 @@ fn operator_precedence() {
         let program = parse(input);
         assert_eq!(program.to_string(), expected, "input: {input}");
     }
+}
+
+// Not in the book: the book lexes `"foo` as a normal string.
+#[test]
+fn unterminated_string() {
+    let input = r#""foo"#;
+    let lexer = Lexer::new(input);
+    let mut parser = Parser::new(lexer);
+    assert_eq!(
+        parser.parse_program(),
+        Err(vec![ParseError::UnterminatedString("foo".to_string())])
+    );
 }

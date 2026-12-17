@@ -28,6 +28,7 @@ impl PartialEq for Function {
 pub enum Object {
     Integer(i64),
     Boolean(bool),
+    Str(String),
     Null,
     Function(Rc<Function>),
 }
@@ -35,10 +36,9 @@ pub enum Object {
 impl Object {
     pub fn is_truthy(&self) -> bool {
         match self {
-            Object::Integer(_) => true,
             Object::Boolean(value) => *value,
             Object::Null => false,
-            Object::Function(_) => true,
+            _ => true,
         }
     }
 
@@ -46,6 +46,7 @@ impl Object {
         match self {
             Object::Integer(_) => "integer",
             Object::Boolean(_) => "boolean",
+            Object::Str(_) => "string",
             Object::Null => "null",
             Object::Function(_) => "function",
         }
@@ -57,6 +58,7 @@ impl fmt::Display for Object {
         match self {
             Object::Integer(number) => write!(f, "{number}"),
             Object::Boolean(boolean) => write!(f, "{boolean}"),
+            Object::Str(string) => write!(f, "{string}"),
             Object::Null => f.write_str("null"),
             Object::Function(function) => {
                 write!(f, "fn({}) {{ ... }}", function.parameters.join(", "))

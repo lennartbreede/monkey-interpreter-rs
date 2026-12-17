@@ -133,6 +133,7 @@ fn eval_expression(expression: &Expression, env: &Env) -> Result<Object> {
     match expression {
         Expression::Integer(number) => Ok(Object::Integer(*number)),
         Expression::Boolean(boolean) => Ok(Object::Boolean(*boolean)),
+        Expression::Str(_) => todo!(),
         Expression::Identifier(name) => env
             .borrow()
             .get(name)

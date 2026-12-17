@@ -110,14 +110,16 @@ impl Parser {
     }
 
     fn parse_prefix(&mut self) -> Result<Expression, ParseError> {
-        match self.current {
+        match &self.current {
             Token::Int(_) => self.parse_integer(),
             Token::Ident(_) => self.parse_identifier(),
+            Token::Str(_) => self.parse_string(),
             Token::True | Token::False => self.parse_boolean(),
             Token::Bang | Token::Minus => self.parse_prefix_operator(),
             Token::LParen => self.parse_grouped(),
             Token::If => self.parse_if(),
             Token::Fn => self.parse_function(),
+            Token::UnterminatedString(s) => Err(ParseError::UnterminatedString(s.clone())),
             _ => Err(ParseError::ExpectedExpression {
                 found: self.current.clone(),
             }),
@@ -145,6 +147,15 @@ impl Parser {
     fn parse_identifier(&mut self) -> Result<Expression, ParseError> {
         let name = self.expect_identifier()?;
         Ok(Expression::Identifier(name))
+    }
+
+    fn parse_string(&mut self) -> Result<Expression, ParseError> {
+        let Token::Str(value) = &self.current else {
+            unreachable!("parse_prefix only dispatches Str here")
+        };
+        let value = value.clone();
+        self.advance();
+        Ok(Expression::Str(value))
     }
 
     fn parse_boolean(&mut self) -> Result<Expression, ParseError> {

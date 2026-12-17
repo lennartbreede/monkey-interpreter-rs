@@ -244,12 +244,12 @@ if (5 < 10) {
         }
     }
 
-    // Not in the book: the book lexes `"hello` as a normal string.
+    // Not in the book: the book lexes `"foo` as a normal string.
     #[test]
     fn unterminated_string() {
-        let input = r#""hello"#;
+        let input = r#""foo"#;
         let lexer = Lexer::new(input);
         let tokens: Vec<_> = lexer.collect();
-        assert_eq!(tokens, &[Token::UnterminatedString("hello".to_string())])
+        assert_eq!(tokens, &[Token::UnterminatedString("foo".to_string())])
     }
 }

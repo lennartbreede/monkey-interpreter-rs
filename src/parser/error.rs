@@ -2,13 +2,14 @@ use std::fmt;
 
 use crate::token::Token;
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub enum ParseError {
     ExpectedToken { expected: Token, found: Token },
     ExpectedIdentifier { found: Token },
     ExpectedExpression { found: Token },
     ExpectedCommaOrRParen { found: Token },
     IntegerTooLarge { literal: String },
+    UnterminatedString(String),
 }
 
 impl fmt::Display for ParseError {
@@ -27,6 +28,7 @@ impl fmt::Display for ParseError {
                 write!(f, "expected `,` or `)`, found {}", describe(found))
             }
             ParseError::IntegerTooLarge { literal } => write!(f, "integer `{literal}` too large"),
+            ParseError::UnterminatedString(s) => write!(f, "unterminated string \"{s}"),
         }
     }
 }

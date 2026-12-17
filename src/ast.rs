@@ -21,6 +21,7 @@ impl fmt::Display for Statement {
 pub enum Expression {
     Integer(i64),
     Identifier(String),
+    Str(String),
     Prefix {
         operator: PrefixOperator,
         operand: Box<Expression>,
@@ -51,6 +52,7 @@ impl fmt::Display for Expression {
         match self {
             Expression::Integer(value) => write!(f, "{value}"),
             Expression::Identifier(name) => write!(f, "{name}"),
+            Expression::Str(string) => write!(f, "{string}"),
             Expression::Prefix { operator, operand } => write!(f, "({operator}{operand})"),
             Expression::Infix {
                 left,
