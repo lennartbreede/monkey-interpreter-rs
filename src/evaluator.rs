@@ -191,7 +191,7 @@ fn eval_expression(expression: &Expression, env: &Env) -> Result<Object> {
         Expression::Prefix { operator, operand } => {
             let operand = eval_expression(operand, env)?;
             match operator {
-                PrefixOperator::Not => Ok(apply_not(operand)),
+                PrefixOperator::Not => Ok(apply_not(&operand)),
                 PrefixOperator::Neg => Ok(apply_neg(operand)?),
             }
         }
@@ -270,7 +270,7 @@ fn eval_expressions(expressions: &[Expression], env: &Env) -> Result<Vec<Object>
     Ok(result)
 }
 
-fn apply_not(operand: Object) -> Object {
+fn apply_not(operand: &Object) -> Object {
     Object::Boolean(!operand.is_truthy())
 }
 

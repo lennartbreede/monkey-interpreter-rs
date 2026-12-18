@@ -100,7 +100,7 @@ impl Parser {
         let name = self.expect_identifier()?;
         self.expect(Token::Assign)?;
         let value = self.parse_expression(Precedence::Lowest)?;
-        self.skip(Token::Semicolon);
+        self.skip(&Token::Semicolon);
         Ok(Statement::Let { name, value })
     }
 
@@ -108,13 +108,13 @@ impl Parser {
         debug_assert_eq!(self.current, Token::Return);
         self.advance();
         let value = self.parse_expression(Precedence::Lowest)?;
-        self.skip(Token::Semicolon);
+        self.skip(&Token::Semicolon);
         Ok(Statement::Return(value))
     }
 
     fn parse_expression_statement(&mut self) -> Result<Statement, ParseError> {
         let value = self.parse_expression(Precedence::Lowest)?;
-        self.skip(Token::Semicolon);
+        self.skip(&Token::Semicolon);
         Ok(Statement::Expression(value))
     }
 
@@ -325,8 +325,8 @@ impl Parser {
         self.current = self.lexer.next_token();
     }
 
-    fn skip(&mut self, token: Token) {
-        if self.current == token {
+    fn skip(&mut self, token: &Token) {
+        if &self.current == token {
             self.advance();
         }
     }
