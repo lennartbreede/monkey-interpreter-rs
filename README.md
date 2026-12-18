@@ -11,7 +11,7 @@ The goal is a faithful port of the book's interpreter, written as idiomatic Rust
 - [x] Lexer
 - [x] Parser (Pratt parsing)
 - [x] Evaluator
-- [ ] Extensions: strings, built-in functions, arrays, hashes
+- [x] Extensions: strings, built-in functions, arrays, hashes
 - [ ] Macro system (the "Lost Chapter")
 
 ## Usage
@@ -24,13 +24,38 @@ Start the REPL:
 cargo run
 ```
 
-The REPL evaluates each line you type: integer and boolean expressions, conditionals, `let` bindings, functions and closures. Bindings persist from one line to the next. Parse errors and evaluation errors are reported without ending the session.
+The REPL evaluates each line you type: integers, booleans, strings, arrays and hashes, conditionals, `let` bindings, functions and closures, and the built-in functions `len`, `first`, `last`, `rest`, `push` and `puts`. Bindings persist from one line to the next. Parse errors and evaluation errors are reported without ending the session.
 
 ```
 >> let newAdder = fn(x) { fn(y) { x + y } };
 >> let addTwo = newAdder(2);
 >> addTwo(3)
 5
+>> let people = [{"name": "Alice", "age": 24}, {"name": "Anna", "age": 28}];
+>> people[1]["name"]
+"Anna"
+```
+
+Functions are values, so higher-order functions can be built from the built-ins. This `map` comes from the book:
+
+```
+let map = fn(arr, f) {
+  let iter = fn(arr, accumulated) {
+    if (len(arr) == 0) {
+      accumulated
+    } else {
+      iter(rest(arr), push(accumulated, f(first(arr))));
+    }
+  };
+  iter(arr, []);
+};
+```
+
+The REPL reads one line at a time, so enter the definition on a single line. Then:
+
+```
+>> map([1, 2, 3], fn(x) { x * 2 })
+[2, 4, 6]
 ```
 
 Run the tests:

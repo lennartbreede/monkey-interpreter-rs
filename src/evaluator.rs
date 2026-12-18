@@ -772,6 +772,7 @@ addTwo(2);";
             ("rest([1, 2, 3])", Ok(array(&[int(2), int(3)]))),
             ("rest([])", Ok(null())),
             ("push([], 1)", Ok(array(&[int(1)]))),
+            (r#"puts("hello", "world!")"#, Ok(null())),
             (
                 "push(1, 1)",
                 Err(EvalError::UnsupportedArgument {

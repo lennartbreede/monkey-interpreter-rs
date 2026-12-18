@@ -33,27 +33,30 @@ pub enum Builtin {
     Last,
     Rest,
     Push,
+    Puts,
 }
 
 impl Builtin {
     pub fn lookup(name: &str) -> Option<Self> {
         match name {
-            "len" => Some(Builtin::Len),
-            "first" => Some(Builtin::First),
-            "last" => Some(Builtin::Last),
-            "rest" => Some(Builtin::Rest),
-            "push" => Some(Builtin::Push),
+            "len" => Some(Self::Len),
+            "first" => Some(Self::First),
+            "last" => Some(Self::Last),
+            "rest" => Some(Self::Rest),
+            "push" => Some(Self::Push),
+            "puts" => Some(Self::Puts),
             _ => None,
         }
     }
 
     pub fn name(&self) -> &'static str {
         match self {
-            Builtin::Len => "len",
-            Builtin::First => "first",
-            Builtin::Last => "last",
-            Builtin::Rest => "rest",
-            Builtin::Push => "push",
+            Self::Len => "len",
+            Self::First => "first",
+            Self::Last => "last",
+            Self::Rest => "rest",
+            Self::Push => "push",
+            Self::Puts => "puts",
         }
     }
 }

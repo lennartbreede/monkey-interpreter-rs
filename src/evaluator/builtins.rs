@@ -8,6 +8,7 @@ pub(super) fn apply(builtin: Builtin, arguments: &[Object]) -> Result<Object, Ev
         Builtin::Last => last(arguments),
         Builtin::Rest => rest(arguments),
         Builtin::Push => push(arguments),
+        Builtin::Puts => puts(arguments),
     }
 }
 
@@ -87,4 +88,15 @@ fn push(arguments: &[Object]) -> Result<Object, EvalError> {
             found: arguments.len(),
         }),
     }
+}
+
+fn puts(arguments: &[Object]) -> Result<Object, EvalError> {
+    for argument in arguments {
+        if let Object::Str(text) = argument {
+            println!("{text}");
+        } else {
+            println!("{argument}");
+        }
+    }
+    Ok(Object::Null)
 }
