@@ -130,8 +130,8 @@ impl Parser {
         match &self.current {
             Token::Int(_) => self.parse_integer(),
             Token::Ident(_) => self.parse_identifier(),
-            Token::Str(_) => self.parse_string(),
-            Token::True | Token::False => self.parse_boolean(),
+            Token::Str(_) => Ok(self.parse_string()),
+            Token::True | Token::False => Ok(self.parse_boolean()),
             Token::Bang | Token::Minus => self.parse_prefix_operator(),
             Token::LParen => self.parse_grouped(),
             Token::LBracket => self.parse_array(),
@@ -160,19 +160,19 @@ impl Parser {
         Ok(Expression::Identifier(name))
     }
 
-    fn parse_string(&mut self) -> Result<Expression, ParseError> {
+    fn parse_string(&mut self) -> Expression {
         let Token::Str(value) = &self.current else {
             unreachable!("parse_prefix only dispatches Str here")
         };
         let value = value.clone();
         self.advance();
-        Ok(Expression::Str(value))
+        Expression::Str(value)
     }
 
-    fn parse_boolean(&mut self) -> Result<Expression, ParseError> {
+    fn parse_boolean(&mut self) -> Expression {
         let expr = Expression::Boolean(self.current == Token::True);
         self.advance();
-        Ok(expr)
+        expr
     }
 
     fn parse_prefix_operator(&mut self) -> Result<Expression, ParseError> {
