@@ -27,6 +27,7 @@ pub enum Token {
     // Delimiters
     Comma,
     Semicolon,
+    Colon,
 
     LParen,
     RParen,
@@ -86,6 +87,7 @@ impl fmt::Display for Token {
 
             Token::Comma => ",",
             Token::Semicolon => ";",
+            Token::Colon => ":",
 
             Token::LParen => "(",
             Token::RParen => ")",

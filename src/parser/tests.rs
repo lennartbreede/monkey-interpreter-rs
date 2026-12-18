@@ -93,6 +93,10 @@ fn array_stmt(expressions: &[Expression]) -> Statement {
     expr_stmt(Expression::Array(expressions.to_vec()))
 }
 
+fn hash_stmt(pairs: &[(Expression, Expression)]) -> Statement {
+    expr_stmt(Expression::Hash(pairs.to_vec()))
+}
+
 #[test]
 fn let_statements() {
     let input = "let x = 5;
@@ -258,6 +262,36 @@ fn array() {
         int(1),
         infix(int(2), InfixOperator::Mul, int(2)),
         infix(int(3), InfixOperator::Add, int(3)),
+    ])];
+    assert_eq!(program.statements, expected);
+}
+
+#[test]
+fn hash_string_keys() {
+    let input = r#"{"one": 1, "two": 2, "three": 3}"#;
+    let program = parse(input);
+    let expected = [hash_stmt(&[
+        (string("one"), int(1)),
+        (string("two"), int(2)),
+        (string("three"), int(3)),
+    ])];
+    assert_eq!(program.statements, expected);
+}
+
+#[test]
+fn hash_empty() {
+    let program = parse("{}");
+    assert_eq!(program.statements, [hash_stmt(&[])]);
+}
+
+#[test]
+fn hash_expression_values() {
+    let input = r#"{"one": 0 + 1, "two": 10 - 8, "three": 15 / 5}"#;
+    let program = parse(input);
+    let expected = [hash_stmt(&[
+        (string("one"), infix(int(0), InfixOperator::Add, int(1))),
+        (string("two"), infix(int(10), InfixOperator::Sub, int(8))),
+        (string("three"), infix(int(15), InfixOperator::Div, int(5))),
     ])];
     assert_eq!(program.statements, expected);
 }

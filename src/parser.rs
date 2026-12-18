@@ -35,6 +35,7 @@ impl Precedence {
 enum Delimiter {
     Paren,
     Bracket,
+    Brace,
 }
 
 impl Delimiter {
@@ -42,6 +43,7 @@ impl Delimiter {
         match self {
             Self::Paren => (Token::LParen, Token::RParen),
             Self::Bracket => (Token::LBracket, Token::RBracket),
+            Self::Brace => (Token::LBrace, Token::RBrace),
         }
     }
 }
@@ -135,6 +137,7 @@ impl Parser {
             Token::Bang | Token::Minus => self.parse_prefix_operator(),
             Token::LParen => self.parse_grouped(),
             Token::LBracket => self.parse_array(),
+            Token::LBrace => self.parse_hash(),
             Token::If => self.parse_if(),
             Token::Fn => self.parse_function(),
             Token::UnterminatedString(s) => Err(ParseError::UnterminatedString(s.clone())),
@@ -292,6 +295,16 @@ impl Parser {
             parser.parse_expression(Precedence::Lowest)
         })?;
         Ok(Expression::Array(array))
+    }
+
+    fn parse_hash(&mut self) -> Result<Expression, ParseError> {
+        let pairs = self.parse_list(Delimiter::Brace, |parser| {
+            let key = parser.parse_expression(Precedence::Lowest)?;
+            parser.expect(Token::Colon)?;
+            let value = parser.parse_expression(Precedence::Lowest)?;
+            Ok((key, value))
+        })?;
+        Ok(Expression::Hash(pairs))
     }
 
     fn parse_list<T>(

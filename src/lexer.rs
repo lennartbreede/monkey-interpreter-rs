@@ -40,6 +40,7 @@ impl Lexer {
             '>' => Token::Gt,
             ';' => Token::Semicolon,
             ',' => Token::Comma,
+            ':' => Token::Colon,
             '(' => Token::LParen,
             ')' => Token::RParen,
             '{' => Token::LBrace,
@@ -155,6 +156,7 @@ if (5 < 10) {
 "foobar"
 "foo bar"
 [1, 2];
+{"foo": "bar"}
 "#;
 
         let ident = |s: &str| Ident(s.to_string());
@@ -243,6 +245,11 @@ if (5 < 10) {
             int("2"),
             RBracket,
             Semicolon,
+            LBrace,
+            string("foo"),
+            Colon,
+            string("bar"),
+            RBrace,
             Eof,
             Eof,
         ];

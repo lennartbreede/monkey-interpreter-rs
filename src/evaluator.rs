@@ -1,10 +1,11 @@
+use std::collections::HashMap;
 use std::fmt;
 use std::mem;
 use std::rc::Rc;
 
 use crate::ast::{Block, Expression, InfixOperator, PrefixOperator, Program, Statement};
 use crate::environment::{self, Env};
-use crate::object::{Builtin, Function, Object};
+use crate::object::{Builtin, Function, HashKey, Object};
 
 mod builtins;
 
@@ -41,6 +42,7 @@ pub enum EvalError {
         left: Object,
         index: Object,
     },
+    UnsupportedHashKey(Object),
 }
 
 impl fmt::Display for EvalError {
@@ -97,6 +99,9 @@ impl fmt::Display for EvalError {
                     left.type_name(),
                     index.type_name()
                 )
+            }
+            EvalError::UnsupportedHashKey(object) => {
+                write!(f, "hash key not supported, found `{}`", object.type_name())
             }
         }
     }
@@ -176,6 +181,7 @@ fn eval_expression(expression: &Expression, env: &Env) -> Result<Object> {
             .or_else(|| Builtin::lookup(name).map(Object::Builtin))
             .ok_or_else(|| EvalError::UnknownIdentifier(name.clone()).into()),
         Expression::Array(array) => Ok(Object::Array(eval_expressions(array, env)?)),
+        Expression::Hash(pairs) => Ok(Object::Hash(eval_pairs(pairs, env)?)),
         Expression::Index { left, index } => {
             let left = eval_expression(left, env)?;
             let index = eval_expression(index, env)?;
@@ -185,6 +191,10 @@ fn eval_expression(expression: &Expression, env: &Env) -> Result<Object> {
                     .and_then(|i| array.get(i))
                     .cloned()
                     .ok_or_else(|| EvalError::IndexOutOfBounds(index).into()),
+                (Object::Hash(map), index) => {
+                    let key = HashKey::try_from(index).map_err(EvalError::UnsupportedHashKey)?;
+                    Ok(map.get(&key).cloned().unwrap_or(Object::Null))
+                }
                 (left, index) => Err(EvalError::UnsupportedIndex { left, index }.into()),
             }
         }
@@ -263,11 +273,22 @@ fn eval_expression(expression: &Expression, env: &Env) -> Result<Object> {
 }
 
 fn eval_expressions(expressions: &[Expression], env: &Env) -> Result<Vec<Object>> {
-    let mut result = Vec::with_capacity(expressions.len());
-    for expression in expressions {
-        result.push(eval_expression(expression, env)?);
-    }
-    Ok(result)
+    expressions
+        .iter()
+        .map(|e| eval_expression(e, env))
+        .collect()
+}
+
+fn eval_pairs(pairs: &[(Expression, Expression)], env: &Env) -> Result<HashMap<HashKey, Object>> {
+    pairs
+        .iter()
+        .map(|(key, value)| {
+            let key = HashKey::try_from(eval_expression(key, env)?)
+                .map_err(EvalError::UnsupportedHashKey)?;
+            let value = eval_expression(value, env)?;
+            Ok((key, value))
+        })
+        .collect()
 }
 
 fn apply_not(operand: &Object) -> Object {
@@ -662,6 +683,46 @@ addTwo(2);";
     }
 
     #[test]
+    fn hash_literals() {
+        let input = r#"
+            let two = "two";
+            {
+                "one": 10 - 9,
+                two: 1 + 1,
+                "thr" + "ee": 6 / 2,
+                4: 4,
+                true: 5,
+                false: 6
+            }
+        "#;
+        let expected = Object::Hash(HashMap::from([
+            (HashKey::Str("one".to_string()), int(1)),
+            (HashKey::Str("two".to_string()), int(2)),
+            (HashKey::Str("three".to_string()), int(3)),
+            (HashKey::Integer(4), int(4)),
+            (HashKey::Boolean(true), int(5)),
+            (HashKey::Boolean(false), int(6)),
+        ]));
+        assert_eq!(eval_input(input), expected);
+    }
+
+    #[test]
+    fn hash_index() {
+        let cases = [
+            (r#"{"foo": 5}["foo"]"#, int(5)),
+            (r#"{"foo": 5}["bar"]"#, null()),
+            (r#"let key = "foo"; {"foo": 5}[key]"#, int(5)),
+            (r#"{}["foo"]"#, null()),
+            ("{5: 5}[5]", int(5)),
+            ("{true: 5}[true]", int(5)),
+            ("{false: 5}[false]", int(5)),
+        ];
+        for (input, expected) in cases {
+            assert_eq!(eval_input(input), expected, "input: {input}");
+        }
+    }
+
+    #[test]
     fn builtins() {
         let cases = [
             (r#"len("")"#, Ok(int(0))),
@@ -842,5 +903,15 @@ addTwo(2);";
         for (input, expected) in cases {
             assert_eq!(try_eval_input(input), expected, "input: {input}");
         }
+
+        // Functions compare by identity, so match on the variant instead.
+        let result = try_eval_input(r#"{"name": "Monkey"}[fn(x) { x }];"#);
+        assert!(
+            matches!(
+                result,
+                Err(EvalError::UnsupportedHashKey(Object::Function(_)))
+            ),
+            "got: {result:?}"
+        );
     }
 }

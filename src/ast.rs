@@ -23,8 +23,10 @@ impl fmt::Display for Statement {
 pub enum Expression {
     Integer(i64),
     Identifier(String),
+    Boolean(bool),
     Str(String),
     Array(Vec<Expression>),
+    Hash(Vec<(Expression, Expression)>),
     Index {
         left: Box<Expression>,
         index: Box<Expression>,
@@ -38,7 +40,6 @@ pub enum Expression {
         operator: InfixOperator,
         right: Box<Expression>,
     },
-    Boolean(bool),
     If {
         condition: Box<Expression>,
         consequence: Block,
@@ -62,6 +63,13 @@ impl fmt::Display for Expression {
             Expression::Str(string) => write!(f, "{string}"),
             Expression::Array(array) => {
                 write!(f, "[{}]", display::join(array))
+            }
+            Expression::Hash(pairs) => {
+                let strings = pairs
+                    .iter()
+                    .map(|(key, value)| format!("{key}: {value}"))
+                    .collect::<Vec<_>>();
+                write!(f, "{{{}}}", display::join(&strings))
             }
             Expression::Index { left, index } => write!(f, "({left}[{index}])"),
             Expression::Prefix { operator, operand } => write!(f, "({operator}{operand})"),

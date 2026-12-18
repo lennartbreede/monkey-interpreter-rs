@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::fmt;
 use std::rc::Rc;
 
@@ -57,6 +58,36 @@ impl Builtin {
     }
 }
 
+#[derive(Debug, PartialEq, Eq, Hash, Clone)]
+pub enum HashKey {
+    Integer(i64),
+    Boolean(bool),
+    Str(String),
+}
+
+impl TryFrom<Object> for HashKey {
+    type Error = Object;
+
+    fn try_from(value: Object) -> Result<Self, Self::Error> {
+        match value {
+            Object::Integer(number) => Ok(Self::Integer(number)),
+            Object::Boolean(boolean) => Ok(Self::Boolean(boolean)),
+            Object::Str(text) => Ok(Self::Str(text)),
+            _ => Err(value),
+        }
+    }
+}
+
+impl fmt::Display for HashKey {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Integer(number) => write!(f, "{number}"),
+            Self::Boolean(boolean) => write!(f, "{boolean}"),
+            Self::Str(string) => write!(f, "\"{string}\""),
+        }
+    }
+}
+
 #[derive(Debug, PartialEq, Clone)]
 pub enum Object {
     Integer(i64),
@@ -66,6 +97,7 @@ pub enum Object {
     Function(Rc<Function>),
     Builtin(Builtin),
     Array(Vec<Object>),
+    Hash(HashMap<HashKey, Object>),
 }
 
 impl Object {
@@ -86,6 +118,7 @@ impl Object {
             Object::Function(_) => "function",
             Object::Builtin(_) => "builtin",
             Object::Array(_) => "array",
+            Object::Hash(_) => "hash",
         }
     }
 }
@@ -103,6 +136,13 @@ impl fmt::Display for Object {
             Object::Builtin(builtin) => write!(f, "builtin function {}", builtin.name()),
             Object::Array(array) => {
                 write!(f, "[{}]", display::join(array))
+            }
+            Object::Hash(map) => {
+                let strings = map
+                    .iter()
+                    .map(|(key, value)| format!("{key}: {value}"))
+                    .collect::<Vec<_>>();
+                write!(f, "{{{}}}", display::join(&strings))
             }
         }
     }
