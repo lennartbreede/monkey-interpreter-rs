@@ -657,6 +657,19 @@ addTwo(2);";
         }
     }
 
+    // Not in the book: strings display with quotes, so `1` and `"1"` differ.
+    #[test]
+    fn display_strings_with_quotes() {
+        let cases = [
+            (r#""hello""#, r#""hello""#),
+            (r#"[1, "1"]"#, r#"[1, "1"]"#),
+            (r#"{"a": "b"}"#, r#"{"a": "b"}"#),
+        ];
+        for (input, expected) in cases {
+            assert_eq!(eval_input(input).to_string(), expected, "input: {input}");
+        }
+    }
+
     #[test]
     fn array_index() {
         let cases = [

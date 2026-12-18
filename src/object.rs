@@ -128,7 +128,7 @@ impl fmt::Display for Object {
         match self {
             Object::Integer(number) => write!(f, "{number}"),
             Object::Boolean(boolean) => write!(f, "{boolean}"),
-            Object::Str(string) => write!(f, "{string}"),
+            Object::Str(string) => write!(f, "\"{string}\""),
             Object::Null => f.write_str("null"),
             Object::Function(function) => {
                 write!(f, "fn({}) {{ ... }}", function.parameters.join(", "))

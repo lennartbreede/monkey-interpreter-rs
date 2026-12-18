@@ -60,7 +60,7 @@ impl fmt::Display for Expression {
         match self {
             Expression::Integer(value) => write!(f, "{value}"),
             Expression::Identifier(name) => write!(f, "{name}"),
-            Expression::Str(string) => write!(f, "{string}"),
+            Expression::Str(string) => write!(f, "\"{string}\""),
             Expression::Array(array) => write!(f, "[{}]", display::join(array)),
             Expression::Hash(pairs) => {
                 let pairs = pairs.iter().map(|(key, value)| (key, value));
