@@ -677,9 +677,96 @@ addTwo(2);";
             (r#"len("one", "two")"#, wrong_argument_count(1, 2)),
             ("len([1, 2, 3])", Ok(int(3))),
             ("len([])", Ok(int(0))),
+            ("first([1, 2, 3])", Ok(int(1))),
+            ("first([])", Ok(null())),
+            (
+                "first(1)",
+                Err(EvalError::UnsupportedArgument {
+                    builtin: Builtin::First,
+                    found: int(1),
+                }),
+            ),
+            ("last([1, 2, 3])", Ok(int(3))),
+            ("last([])", Ok(null())),
+            (
+                "last(1)",
+                Err(EvalError::UnsupportedArgument {
+                    builtin: Builtin::Last,
+                    found: int(1),
+                }),
+            ),
+            ("rest([1, 2, 3])", Ok(array(&[int(2), int(3)]))),
+            ("rest([])", Ok(null())),
+            ("push([], 1)", Ok(array(&[int(1)]))),
+            (
+                "push(1, 1)",
+                Err(EvalError::UnsupportedArgument {
+                    builtin: Builtin::Push,
+                    found: int(1),
+                }),
+            ),
         ];
         for (input, expected) in cases {
             assert_eq!(try_eval_input(input), expected, "input: {input}");
+        }
+    }
+
+    // From the book's REPL examples, not its tests.
+    #[test]
+    fn array_builtins_in_monkey() {
+        let rest_chain = "let a = [1, 2, 3, 4];";
+        let map = "
+            let map = fn(arr, f) {
+                let iter = fn(arr, accumulated) {
+                    if (len(arr) == 0) {
+                        accumulated
+                    } else {
+                        iter(rest(arr), push(accumulated, f(first(arr))));
+                    }
+                };
+                iter(arr, []);
+            };
+        ";
+        let reduce = "
+            let reduce = fn(arr, initial, f) {
+                let iter = fn(arr, result) {
+                    if (len(arr) == 0) {
+                        result
+                    } else {
+                        iter(rest(arr), f(result, first(arr)));
+                    }
+                };
+                iter(arr, initial);
+            };
+            let sum = fn(arr) {
+                reduce(arr, 0, fn(initial, el) { initial + el });
+            };
+        ";
+        let cases = [
+            (
+                format!("{rest_chain} rest(a)"),
+                array(&[int(2), int(3), int(4)]),
+            ),
+            (
+                format!("{rest_chain} rest(rest(a))"),
+                array(&[int(3), int(4)]),
+            ),
+            (
+                format!("{rest_chain} rest(rest(rest(a)))"),
+                array(&[int(4)]),
+            ),
+            (
+                format!("{rest_chain} rest(rest(rest(rest(a))))"),
+                array(&[]),
+            ),
+            (
+                format!("{map} let double = fn(x) {{ x * 2 }}; map([1, 2, 3, 4], double);"),
+                array(&[int(2), int(4), int(6), int(8)]),
+            ),
+            (format!("{reduce} sum([1, 2, 3, 4, 5]);"), int(15)),
+        ];
+        for (input, expected) in cases {
+            assert_eq!(eval_input(&input), expected, "input: {input}");
         }
     }
 

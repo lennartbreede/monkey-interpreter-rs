@@ -28,12 +28,20 @@ impl PartialEq for Function {
 #[derive(Debug, PartialEq, Clone, Copy)]
 pub enum Builtin {
     Len,
+    First,
+    Last,
+    Rest,
+    Push,
 }
 
 impl Builtin {
     pub fn lookup(name: &str) -> Option<Self> {
         match name {
             "len" => Some(Builtin::Len),
+            "first" => Some(Builtin::First),
+            "last" => Some(Builtin::Last),
+            "rest" => Some(Builtin::Rest),
+            "push" => Some(Builtin::Push),
             _ => None,
         }
     }
@@ -41,6 +49,10 @@ impl Builtin {
     pub fn name(&self) -> &'static str {
         match self {
             Builtin::Len => "len",
+            Builtin::First => "first",
+            Builtin::Last => "last",
+            Builtin::Rest => "rest",
+            Builtin::Push => "push",
         }
     }
 }
