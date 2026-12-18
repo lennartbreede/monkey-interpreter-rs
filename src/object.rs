@@ -134,16 +134,8 @@ impl fmt::Display for Object {
                 write!(f, "fn({}) {{ ... }}", function.parameters.join(", "))
             }
             Object::Builtin(builtin) => write!(f, "builtin function {}", builtin.name()),
-            Object::Array(array) => {
-                write!(f, "[{}]", display::join(array))
-            }
-            Object::Hash(map) => {
-                let strings = map
-                    .iter()
-                    .map(|(key, value)| format!("{key}: {value}"))
-                    .collect::<Vec<_>>();
-                write!(f, "{{{}}}", display::join(&strings))
-            }
+            Object::Array(array) => write!(f, "[{}]", display::join(array)),
+            Object::Hash(map) => write!(f, "{{{}}}", display::join_pairs(map)),
         }
     }
 }

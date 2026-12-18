@@ -61,15 +61,10 @@ impl fmt::Display for Expression {
             Expression::Integer(value) => write!(f, "{value}"),
             Expression::Identifier(name) => write!(f, "{name}"),
             Expression::Str(string) => write!(f, "{string}"),
-            Expression::Array(array) => {
-                write!(f, "[{}]", display::join(array))
-            }
+            Expression::Array(array) => write!(f, "[{}]", display::join(array)),
             Expression::Hash(pairs) => {
-                let strings = pairs
-                    .iter()
-                    .map(|(key, value)| format!("{key}: {value}"))
-                    .collect::<Vec<_>>();
-                write!(f, "{{{}}}", display::join(&strings))
+                let pairs = pairs.iter().map(|(key, value)| (key, value));
+                write!(f, "{{{}}}", display::join_pairs(pairs))
             }
             Expression::Index { left, index } => write!(f, "({left}[{index}])"),
             Expression::Prefix { operator, operand } => write!(f, "({operator}{operand})"),
