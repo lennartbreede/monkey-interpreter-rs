@@ -317,6 +317,8 @@ fn apply_infix(
         (InfixOperator::Add, Object::Str(left), Object::Str(right)) => {
             Ok(Object::Str(left + &right))
         }
+        (InfixOperator::Eq, left, right) => Ok(Object::Boolean(left == right)),
+        (InfixOperator::NotEq, left, right) => Ok(Object::Boolean(left != right)),
         (_, left, right) if mem::discriminant(&left) != mem::discriminant(&right) => {
             Err(EvalError::MismatchedTypes {
                 left,
@@ -324,8 +326,6 @@ fn apply_infix(
                 right,
             })
         }
-        (InfixOperator::Eq, left, right) => Ok(Object::Boolean(left == right)),
-        (InfixOperator::NotEq, left, right) => Ok(Object::Boolean(left != right)),
         (_, left, right) => Err(EvalError::UnsupportedInfixOperator {
             left,
             operator,
@@ -608,6 +608,26 @@ mod tests {
             ("let a = fn() {}; let b = fn() {}; a == b", boolean(false)),
             ("let a = fn() {}; let b = fn() {}; a != b", boolean(true)),
             ("fn() {} == fn() {}", boolean(false)),
+        ];
+        for (input, expected) in cases {
+            assert_eq!(eval_input(input), expected, "input: {input}");
+        }
+    }
+
+    // Matches the book: `==` and `!=` on values of different types give
+    // `false` and `true` instead of an error (previously `MismatchedTypes`),
+    // so a possibly-`null` value can be compared. Every other operator still
+    // rejects mixed types (see `error_handling`).
+    #[test]
+    fn equality_across_types() {
+        let cases = [
+            ("1 == true", boolean(false)),
+            ("1 != true", boolean(true)),
+            (r#""1" == 1"#, boolean(false)),
+            (r#"{"a": 1}["b"] == 1"#, boolean(false)),
+            ("first([]) != 0", boolean(true)),
+            ("len == fn(x) { x }", boolean(false)),
+            ("[1] == {1: 1}", boolean(false)),
         ];
         for (input, expected) in cases {
             assert_eq!(eval_input(input), expected, "input: {input}");
