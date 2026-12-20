@@ -1,11 +1,34 @@
 use super::*;
 
-fn parse(input: &str) -> Program {
-    let lexer = Lexer::new(input);
-    let mut parser = Parser::new(lexer);
-    parser
-        .parse_program()
-        .expect("this program should parse without errors")
+#[track_caller]
+fn parse(input: &str) -> Vec<Statement> {
+    match Parser::new(Lexer::new(input)).parse_program() {
+        Ok(program) => program.statements,
+        Err(errors) => panic!("input: {input}\nexpected no parse errors, got: {errors:?}"),
+    }
+}
+
+#[track_caller]
+fn parse_errors(input: &str) -> Vec<ParseError> {
+    match Parser::new(Lexer::new(input)).parse_program() {
+        Ok(program) => panic!("input: {input}\nexpected parse errors, got: {program:?}"),
+        Err(errors) => errors,
+    }
+}
+
+#[track_caller]
+fn parse_expression(input: &str) -> Expression {
+    match parse(input).as_slice() {
+        [Statement::Expression(expression)] => expression.clone(),
+        statements => panic!("input: {input}\nexpected one expression, got: {statements:?}"),
+    }
+}
+
+#[track_caller]
+fn assert_parses(cases: &[(&str, Expression)]) {
+    for (input, expected) in cases {
+        assert_eq!(&parse_expression(input), expected, "input: {input}");
+    }
 }
 
 fn int(value: i64) -> Expression {
@@ -39,16 +62,19 @@ fn infix(left: Expression, operator: InfixOperator, right: Expression) -> Expres
     }
 }
 
-fn function(parameters: Vec<String>, body: Block) -> Expression {
-    Expression::Function { parameters, body }
+fn function(parameters: &[&str], body: Vec<Statement>) -> Expression {
+    Expression::Function {
+        parameters: parameters.iter().map(ToString::to_string).collect(),
+        body: block(body),
+    }
+}
+
+fn hash(pairs: &[(Expression, Expression)]) -> Expression {
+    Expression::Hash(pairs.to_vec())
 }
 
 fn block(statements: Vec<Statement>) -> Block {
     Block { statements }
-}
-
-fn empty_block() -> Block {
-    block(Vec::new())
 }
 
 fn let_stmt(name: &str, value: Expression) -> Statement {
@@ -82,33 +108,18 @@ fn if_stmt(alternative: Option<&str>) -> Statement {
     })
 }
 
-fn function_stmt(parameters: &[&str], body: Block) -> Statement {
-    expr_stmt(function(
-        parameters.iter().map(|s| s.to_string()).collect(),
-        body,
-    ))
-}
-
-fn array_stmt(expressions: &[Expression]) -> Statement {
-    expr_stmt(Expression::Array(expressions.to_vec()))
-}
-
-fn hash_stmt(pairs: &[(Expression, Expression)]) -> Statement {
-    expr_stmt(Expression::Hash(pairs.to_vec()))
-}
-
 #[test]
 fn let_statements() {
     let input = "let x = 5;
 let y = true;
 let foobar = y;";
-    let program = parse(input);
+    let statements = parse(input);
     let expected = [
         let_stmt("x", int(5)),
         let_stmt("y", boolean(true)),
         let_stmt("foobar", ident("y")),
     ];
-    assert_eq!(program.statements, expected)
+    assert_eq!(statements, expected)
 }
 
 #[test]
@@ -116,96 +127,81 @@ fn return_statements() {
     let input = "return 5;
 return 10;
 return 993322;";
-    let program = parse(input);
+    let statements = parse(input);
     let expected = [
         return_stmt(int(5)),
         return_stmt(int(10)),
         return_stmt(int(993322)),
     ];
-    assert_eq!(program.statements, expected)
+    assert_eq!(statements, expected)
 }
 
 #[test]
 fn identifier_expressions() {
-    let input = "foobar;";
-    let program = parse(input);
-    let expected = [expr_stmt(ident("foobar"))];
-    assert_eq!(program.statements, expected);
+    assert_parses(&[("foobar;", ident("foobar"))]);
 }
 
 #[test]
 fn integer_literal_expressions() {
-    let input = "5;";
-    let program = parse(input);
-    let expected = [expr_stmt(int(5))];
-    assert_eq!(program.statements, expected);
+    assert_parses(&[("5;", int(5))]);
 }
 
 #[test]
 fn boolean_expressions() {
     let input = "true;
 false;";
-    let program = parse(input);
+    let statements = parse(input);
     let expected = [expr_stmt(boolean(true)), expr_stmt(boolean(false))];
-    assert_eq!(program.statements, expected);
+    assert_eq!(statements, expected);
 }
 
 #[test]
 fn string_expressions() {
-    let input = r#""hello world";"#;
-    let program = parse(input);
-    let expected = [expr_stmt(string("hello world"))];
-    assert_eq!(program.statements, expected);
+    assert_parses(&[(r#""hello world";"#, string("hello world"))]);
 }
 
 #[test]
 fn if_expressions() {
     let input = "if (x < y) { x };
 if (x < y) { x } else { y }";
-    let program = parse(input);
+    let statements = parse(input);
     let expected = [if_stmt(None), if_stmt(Some("y"))];
-    assert_eq!(program.statements, expected);
+    assert_eq!(statements, expected);
 }
 
 #[test]
 fn function_expressions() {
-    let program = parse("fn(x, y) { x + y; }");
-    let expected = [function_stmt(
-        &["x", "y"],
-        block(vec![infix_stmt(ident("x"), InfixOperator::Add, ident("y"))]),
-    )];
-    assert_eq!(program.statements, expected);
+    assert_parses(&[(
+        "fn(x, y) { x + y; }",
+        function(
+            &["x", "y"],
+            vec![infix_stmt(ident("x"), InfixOperator::Add, ident("y"))],
+        ),
+    )]);
 }
 
 #[test]
 fn function_parameters() {
-    let cases = [
-        ("fn() {}", vec![function_stmt(&[], empty_block())]),
-        ("fn(x) {}", vec![function_stmt(&["x"], empty_block())]),
-        (
-            "fn(x, y, z) {}",
-            vec![function_stmt(&["x", "y", "z"], empty_block())],
-        ),
-    ];
-    for (input, expected) in cases {
-        let program = parse(input);
-        assert_eq!(program.statements, expected);
-    }
+    assert_parses(&[
+        ("fn() {}", function(&[], vec![])),
+        ("fn(x) {}", function(&["x"], vec![])),
+        ("fn(x, y, z) {}", function(&["x", "y", "z"], vec![])),
+    ]);
 }
 
 #[test]
 fn call_expressions() {
-    let input = "add(1, 2 * 3, 4 + 5);";
-    let program = parse(input);
-    let expected = [expr_stmt(Expression::Call {
-        function: Box::new(ident("add")),
-        arguments: vec![
-            int(1),
-            infix(int(2), InfixOperator::Mul, int(3)),
-            infix(int(4), InfixOperator::Add, int(5)),
-        ],
-    })];
-    assert_eq!(program.statements, expected);
+    assert_parses(&[(
+        "add(1, 2 * 3, 4 + 5);",
+        Expression::Call {
+            function: Box::new(ident("add")),
+            arguments: vec![
+                int(1),
+                infix(int(2), InfixOperator::Mul, int(3)),
+                infix(int(4), InfixOperator::Add, int(5)),
+            ],
+        },
+    )]);
 }
 
 #[test]
@@ -214,14 +210,14 @@ fn prefix_expressions() {
 -15;
 !true;
 !false;";
-    let program = parse(input);
+    let statements = parse(input);
     let expected = [
         prefix_stmt(PrefixOperator::Not, int(5)),
         prefix_stmt(PrefixOperator::Neg, int(15)),
         prefix_stmt(PrefixOperator::Not, boolean(true)),
         prefix_stmt(PrefixOperator::Not, boolean(false)),
     ];
-    assert_eq!(program.statements, expected);
+    assert_eq!(statements, expected);
 }
 
 #[test]
@@ -237,7 +233,7 @@ fn infix_expressions() {
 true == true;
 true != false;
 false == false;";
-    let program = parse(input);
+    let statements = parse(input);
     let expected = [
         infix_stmt(int(5), InfixOperator::Add, int(5)),
         infix_stmt(int(5), InfixOperator::Sub, int(5)),
@@ -251,60 +247,59 @@ false == false;";
         infix_stmt(boolean(true), InfixOperator::NotEq, boolean(false)),
         infix_stmt(boolean(false), InfixOperator::Eq, boolean(false)),
     ];
-    assert_eq!(program.statements, expected);
+    assert_eq!(statements, expected);
 }
 
 #[test]
 fn array() {
-    let input = "[1, 2 * 2, 3 + 3]";
-    let program = parse(input);
-    let expected = [array_stmt(&[
-        int(1),
-        infix(int(2), InfixOperator::Mul, int(2)),
-        infix(int(3), InfixOperator::Add, int(3)),
-    ])];
-    assert_eq!(program.statements, expected);
+    assert_parses(&[(
+        "[1, 2 * 2, 3 + 3]",
+        Expression::Array(vec![
+            int(1),
+            infix(int(2), InfixOperator::Mul, int(2)),
+            infix(int(3), InfixOperator::Add, int(3)),
+        ]),
+    )]);
 }
 
 #[test]
 fn hash_string_keys() {
-    let input = r#"{"one": 1, "two": 2, "three": 3}"#;
-    let program = parse(input);
-    let expected = [hash_stmt(&[
-        (string("one"), int(1)),
-        (string("two"), int(2)),
-        (string("three"), int(3)),
-    ])];
-    assert_eq!(program.statements, expected);
+    assert_parses(&[(
+        r#"{"one": 1, "two": 2, "three": 3}"#,
+        hash(&[
+            (string("one"), int(1)),
+            (string("two"), int(2)),
+            (string("three"), int(3)),
+        ]),
+    )]);
 }
 
 #[test]
 fn hash_empty() {
-    let program = parse("{}");
-    assert_eq!(program.statements, [hash_stmt(&[])]);
+    assert_parses(&[("{}", hash(&[]))]);
 }
 
 #[test]
 fn hash_expression_values() {
-    let input = r#"{"one": 0 + 1, "two": 10 - 8, "three": 15 / 5}"#;
-    let program = parse(input);
-    let expected = [hash_stmt(&[
-        (string("one"), infix(int(0), InfixOperator::Add, int(1))),
-        (string("two"), infix(int(10), InfixOperator::Sub, int(8))),
-        (string("three"), infix(int(15), InfixOperator::Div, int(5))),
-    ])];
-    assert_eq!(program.statements, expected);
+    assert_parses(&[(
+        r#"{"one": 0 + 1, "two": 10 - 8, "three": 15 / 5}"#,
+        hash(&[
+            (string("one"), infix(int(0), InfixOperator::Add, int(1))),
+            (string("two"), infix(int(10), InfixOperator::Sub, int(8))),
+            (string("three"), infix(int(15), InfixOperator::Div, int(5))),
+        ]),
+    )]);
 }
 
 #[test]
 fn index() {
-    let input = "myArray[1 + 1]";
-    let program = parse(input);
-    let expected = [expr_stmt(Expression::Index {
-        left: Box::new(ident("myArray")),
-        index: Box::new(infix(int(1), InfixOperator::Add, int(1))),
-    })];
-    assert_eq!(program.statements, expected);
+    assert_parses(&[(
+        "myArray[1 + 1]",
+        Expression::Index {
+            left: Box::new(ident("myArray")),
+            index: Box::new(infix(int(1), InfixOperator::Add, int(1))),
+        },
+    )]);
 }
 
 #[test]
@@ -356,19 +351,16 @@ fn operator_precedence() {
         (r#"{"a": a}"#, r#"{"a": a}"#),
     ];
     for (input, expected) in cases {
-        let program = parse(input);
-        assert_eq!(program.to_string(), expected, "input: {input}");
+        let output: String = parse(input).iter().map(ToString::to_string).collect();
+        assert_eq!(output, expected, "input: {input}");
     }
 }
 
 // Not in the book: the book lexes `"foo` as a normal string.
 #[test]
 fn unterminated_string() {
-    let input = r#""foo"#;
-    let lexer = Lexer::new(input);
-    let mut parser = Parser::new(lexer);
     assert_eq!(
-        parser.parse_program(),
-        Err(vec![ParseError::UnterminatedString("foo".to_string())])
+        parse_errors(r#""foo"#),
+        [ParseError::UnterminatedString("foo".to_string())]
     );
 }
