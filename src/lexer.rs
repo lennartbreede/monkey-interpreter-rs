@@ -261,6 +261,12 @@ if (5 < 10) {
     }
 
     #[test]
+    fn illegal_characters() {
+        let tokens: Vec<_> = Lexer::new("@ 1").collect();
+        assert_eq!(tokens, [Illegal('@'), Int("1".to_string())]);
+    }
+
+    #[test]
     fn unterminated_string() {
         let input = r#""foo"#;
         let lexer = Lexer::new(input);

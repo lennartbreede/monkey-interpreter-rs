@@ -17,6 +17,13 @@ fn parse_errors(input: &str) -> Vec<ParseError> {
 }
 
 #[track_caller]
+fn assert_parse_errors(cases: &[(&str, Vec<ParseError>)]) {
+    for (input, expected) in cases {
+        assert_eq!(&parse_errors(input), expected, "input: {input}");
+    }
+}
+
+#[track_caller]
 fn parse_statement(input: &str) -> Statement {
     match parse(input).as_slice() {
         [statement] => statement.clone(),
@@ -217,17 +224,26 @@ fn functions() {
 
 #[test]
 fn calls() {
-    assert_parses(&[(
-        "add(1, 2 * 3, 4 + 5);",
-        Expression::Call {
-            function: Box::new(ident("add")),
-            arguments: vec![
-                int(1),
-                infix(int(2), InfixOperator::Mul, int(3)),
-                infix(int(4), InfixOperator::Add, int(5)),
-            ],
-        },
-    )]);
+    assert_parses(&[
+        (
+            "add(1, 2 * 3, 4 + 5);",
+            Expression::Call {
+                function: Box::new(ident("add")),
+                arguments: vec![
+                    int(1),
+                    infix(int(2), InfixOperator::Mul, int(3)),
+                    infix(int(4), InfixOperator::Add, int(5)),
+                ],
+            },
+        ),
+        (
+            "add()",
+            Expression::Call {
+                function: Box::new(ident("add")),
+                arguments: vec![],
+            },
+        ),
+    ]);
 }
 
 #[test]
@@ -320,8 +336,6 @@ fn operator_precedence() {
             "add(a * b[2], b[1], 2 * [1, 2][1])",
             "add((a * (b[2])), (b[1]), (2 * ([1, 2][1])))",
         ),
-        (r#""a" + "b""#, r#"("a" + "b")"#),
-        (r#"{"a": a}"#, r#"{"a": a}"#),
     ];
     for (input, expected) in cases {
         let output: String = parse(input).iter().map(ToString::to_string).collect();
@@ -335,4 +349,67 @@ fn unterminated_string() {
         parse_errors(r#""foo"#),
         [ParseError::UnterminatedString("foo".to_string())]
     );
+}
+
+#[test]
+fn syntax_errors() {
+    assert_parse_errors(&[
+        (
+            "let = 5;",
+            vec![ParseError::ExpectedIdentifier {
+                found: Token::Assign,
+            }],
+        ),
+        (
+            "let x 5;",
+            vec![ParseError::ExpectedToken {
+                expected: Token::Assign,
+                found: Token::Int("5".to_string()),
+            }],
+        ),
+        (
+            ")",
+            vec![ParseError::ExpectedExpression {
+                found: Token::RParen,
+            }],
+        ),
+        (
+            "@",
+            vec![ParseError::ExpectedExpression {
+                found: Token::Illegal('@'),
+            }],
+        ),
+        (
+            "add(1 2)",
+            vec![ParseError::ExpectedCommaOrClose {
+                close: Token::RParen,
+                found: Token::Int("2".to_string()),
+            }],
+        ),
+        (
+            "[1 2]",
+            vec![ParseError::ExpectedCommaOrClose {
+                close: Token::RBracket,
+                found: Token::Int("2".to_string()),
+            }],
+        ),
+        (
+            "99999999999999999999",
+            vec![ParseError::IntegerTooLarge(
+                "99999999999999999999".to_string(),
+            )],
+        ),
+        // After an error, parsing continues with the next statement.
+        (
+            "let = 1; let y = ;",
+            vec![
+                ParseError::ExpectedIdentifier {
+                    found: Token::Assign,
+                },
+                ParseError::ExpectedExpression {
+                    found: Token::Semicolon,
+                },
+            ],
+        ),
+    ]);
 }

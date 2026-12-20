@@ -665,6 +665,9 @@ addTwo(2);";
             (r#""hello""#, r#""hello""#),
             (r#"[1, "1"]"#, r#"[1, "1"]"#),
             (r#"{"a": "b"}"#, r#"{"a": "b"}"#),
+            ("if (false) { 1 }", "null"),
+            ("fn(x, y) { x + y }", "fn(x, y) { ... }"),
+            ("len", "builtin function len"),
         ];
         for (input, expected) in cases {
             assert_eq!(eval_ok(input).to_string(), expected, "input: {input}");

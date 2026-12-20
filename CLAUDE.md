@@ -73,7 +73,7 @@ Deferred on purpose; don't push these before the book is done. Add new ideas her
 - **Evaluator:** division by zero and integer overflow (`+ - * /`, unary `-`) panic → `EvalError`s via `checked_*`. Distinguish "no value" from `null` (see the `Object::Null` decision). Deep or infinite recursion (`let f = fn() { f() }; f()`) overflows the stack and aborts the REPL → recursion depth limit with an `EvalError`.
 - **Parser errors:** positions/spans (line, column); dedicated errors for unclosed delimiters, stray `)`, and `Token::Illegal` ("unexpected character"); follow-on errors after recovery inside blocks; `i64::MIN` can't be written as a literal; decide on stricter semicolons and trailing commas; an unterminated string's error message contains the rest of the input; shorten it once positions exist.
 - **AST:** pretty printer (`{:#}`).
-- **Tests:** parser error recovery by variant, empty call `add()`, regressions (`if !x)`, `fn(x,)`, `(@ + 1)`, too-large integers); a REPL test with input/output; lexer edge cases (Unicode).
+- **Tests:** regressions (`if !x)`, `fn(x,)`, `(@ + 1)`, too-large integers); a REPL test with input/output; lexer edge cases (Unicode).
 - **Tooling:** `rustyline` for the REPL; individual `clippy::pedantic` lints if wanted (try one with `cargo clippy --all-targets -- -W clippy::<lint>`, keep it via `[lints.clippy]` in `Cargo.toml`). Already applied once, not enabled: `unnecessary_wraps`, `needless_pass_by_value`.
 - **Memory:** closures stored in the environment that captured it form `Rc` cycles and leak (the book's Go relies on GC). Fine for a REPL; fix with `Weak` or a different design if ever needed.
 - **Small fix:** the lexer test's `use Token::*` shadows the `Fn` trait (harmless for now).

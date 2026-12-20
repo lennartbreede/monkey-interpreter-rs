@@ -171,6 +171,8 @@ impl fmt::Display for Program {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::lexer::Lexer;
+    use crate::parser::Parser;
 
     #[test]
     fn display() {
@@ -180,6 +182,26 @@ mod tests {
                 value: Expression::Identifier("anotherVar".to_string()),
             }],
         };
-        assert_eq!(program.to_string(), "let myVar = anotherVar;")
+        assert_eq!(program.to_string(), "let myVar = anotherVar;");
+
+        let cases = [
+            ("let x = 5;", "let x = 5;"),
+            ("return x;", "return x;"),
+            ("-a", "(-a)"),
+            ("if (x < y) { x }", "if (x < y) { x }"),
+            ("if (x < y) { x } else { y }", "if (x < y) { x } else { y }"),
+            ("fn(x, y) { x + y; }", "fn(x, y) (x + y)"),
+            ("add(1, 2 * 3)", "add(1, (2 * 3))"),
+            (r#"[1, "a"]"#, r#"[1, "a"]"#),
+            (r#"{"a": a}"#, r#"{"a": a}"#),
+            (r#""a" + "b""#, r#"("a" + "b")"#),
+            ("a[0]", "(a[0])"),
+        ];
+        for (input, expected) in cases {
+            let program = Parser::new(Lexer::new(input))
+                .parse_program()
+                .expect("this program should parse without errors");
+            assert_eq!(program.to_string(), expected, "input: {input}");
+        }
     }
 }
