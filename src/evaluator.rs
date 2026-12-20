@@ -442,7 +442,7 @@ mod tests {
     }
 
     #[test]
-    fn integer_expressions() {
+    fn integer_arithmetic() {
         assert_evals(&[
             ("5", int(5)),
             ("10", int(10)),
@@ -463,7 +463,7 @@ mod tests {
     }
 
     #[test]
-    fn boolean_expressions() {
+    fn comparisons() {
         assert_evals(&[
             ("true", boolean(true)),
             ("false", boolean(false)),
@@ -484,33 +484,23 @@ mod tests {
             ("(1 < 2) == false", boolean(false)),
             ("(1 > 2) == true", boolean(false)),
             ("(1 > 2) == false", boolean(true)),
-            // Not in the book: strings compare by value (the book has no == for strings)
-            (r#""a" == "a""#, boolean(true)),
-            (r#""a" == "b""#, boolean(false)),
-            (r#""a" != "a""#, boolean(false)),
-            (r#""a" != "b""#, boolean(true)),
-            // Not in the book: arrays compare by value
-            ("[1, 2, 3] == [1, 2, 3]", boolean(true)),
-            ("[1, 2, 3] == [2, 3]", boolean(false)),
-            ("[1, 2, 3] != [1, 2, 3]", boolean(false)),
-            ("[1, 2, 3] != [2, 3]", boolean(true)),
         ]);
     }
 
     #[test]
-    fn string_expressions() {
-        let input = r#""Hello World!""#;
-        assert_eq!(eval_ok(input), string("Hello World!"));
+    fn strings() {
+        assert_evals(&[
+            (r#""Hello World!""#, string("Hello World!")),
+            (r#""Hello" + " " + "World!""#, string("Hello World!")),
+        ]);
+        assert_eval_errors(&[(
+            r#""Hello" - "World""#,
+            unsupported_infix_operator(string("Hello"), InfixOperator::Sub, string("World")),
+        )]);
     }
 
     #[test]
-    fn string_concatenation() {
-        let input = r#""Hello" + " " + "World!""#;
-        assert_eq!(eval_ok(input), string("Hello World!"));
-    }
-
-    #[test]
-    fn not_operator() {
+    fn prefix_operators() {
         assert_evals(&[
             ("!true", boolean(false)),
             ("!false", boolean(true)),
@@ -519,10 +509,14 @@ mod tests {
             ("!!false", boolean(false)),
             ("!!5", boolean(true)),
         ]);
+        assert_eval_errors(&[(
+            "-true",
+            unsupported_prefix_operator(PrefixOperator::Neg, boolean(true)),
+        )]);
     }
 
     #[test]
-    fn if_else_expressions() {
+    fn conditionals() {
         assert_evals(&[
             ("if (true) { 10 }", int(10)),
             ("if (false) { 10 }", null()),
@@ -561,10 +555,11 @@ mod tests {
             ("let a = 5; let b = a; b;", int(5)),
             ("let a = 5; let b = a; let c = a + b + 5; c;", int(15)),
         ]);
+        assert_eval_errors(&[("foobar", EvalError::UnknownIdentifier("foobar".to_string()))]);
     }
 
     #[test]
-    fn function_object() {
+    fn functions() {
         let env = environment::new_shared();
         let Ok(Object::Function(function)) = eval(&parse("fn(x) { x + 2; };"), &env) else {
             panic!("this program should evaluate to a function");
@@ -587,27 +582,31 @@ mod tests {
         );
     }
 
-    // Not in the book: functions compare by identity, so a function equals
-    // itself (and its copies), but never another function, even an identical
-    // one.
     #[test]
-    fn function_equality() {
+    fn equality() {
         assert_evals(&[
+            // Not in the book: strings compare by value (the book has no == for strings)
+            (r#""a" == "a""#, boolean(true)),
+            (r#""a" == "b""#, boolean(false)),
+            (r#""a" != "a""#, boolean(false)),
+            (r#""a" != "b""#, boolean(true)),
+            // Not in the book: arrays compare by value
+            ("[1, 2, 3] == [1, 2, 3]", boolean(true)),
+            ("[1, 2, 3] == [2, 3]", boolean(false)),
+            ("[1, 2, 3] != [1, 2, 3]", boolean(false)),
+            ("[1, 2, 3] != [2, 3]", boolean(true)),
+            // Not in the book: functions compare by identity, so a function equals
+            // itself (and its copies), but never another function, even an identical
+            // one.
             ("let a = fn() {}; a == a", boolean(true)),
             ("let a = fn() {}; let b = a; a == b", boolean(true)),
             ("let a = fn() {}; let b = fn() {}; a == b", boolean(false)),
             ("let a = fn() {}; let b = fn() {}; a != b", boolean(true)),
             ("fn() {} == fn() {}", boolean(false)),
-        ]);
-    }
-
-    // Matches the book: `==` and `!=` on values of different types give
-    // `false` and `true` instead of an error (previously `MismatchedTypes`),
-    // so a possibly-`null` value can be compared. Every other operator still
-    // rejects mixed types (see `error_handling`).
-    #[test]
-    fn equality_across_types() {
-        assert_evals(&[
+            // Matches the book: `==` and `!=` on values of different types give
+            // `false` and `true` instead of an error (previously `MismatchedTypes`),
+            // so a possibly-`null` value can be compared. Every other operator still
+            // rejects mixed types (see `error_propagation`).
             ("1 == true", boolean(false)),
             ("1 != true", boolean(true)),
             (r#""1" == 1"#, boolean(false)),
@@ -619,7 +618,7 @@ mod tests {
     }
 
     #[test]
-    fn function_application() {
+    fn calls() {
         assert_evals(&[
             ("let identity = fn(x) { x; }; identity(5);", int(5)),
             ("let identity = fn(x) { return x; }; identity(5);", int(5)),
@@ -637,6 +636,18 @@ mod tests {
                 int(5),
             ),
         ]);
+        assert_eval_errors(&[
+            // Not in the book: the book doesn't check the number of
+            // arguments.
+            ("fn(x) { x; }()", wrong_argument_count(1, 0)),
+            ("fn(x) { x; }(42, 27)", wrong_argument_count(1, 2)),
+            ("fn() { 42; }(27)", wrong_argument_count(0, 1)),
+            ("fn(a, b) { a + b; }(42)", wrong_argument_count(2, 1)),
+            (
+                "fn(a, b) { a + b; }(42, 27, 351)",
+                wrong_argument_count(2, 3),
+            ),
+        ]);
     }
 
     #[test]
@@ -651,13 +662,13 @@ addTwo(2);";
     }
 
     #[test]
-    fn array_expressions() {
+    fn arrays() {
         assert_evals(&[("[1, 2 * 2, 3 + 3]", array(&[int(1), int(4), int(6)]))]);
     }
 
     // Not in the book: strings display with quotes, so `1` and `"1"` differ.
     #[test]
-    fn display_strings_with_quotes() {
+    fn display() {
         let cases = [
             (r#""hello""#, r#""hello""#),
             (r#"[1, "1"]"#, r#"[1, "1"]"#),
@@ -689,11 +700,25 @@ addTwo(2);";
         assert_eval_errors(&[
             ("[1, 2, 3][3]", EvalError::IndexOutOfBounds(3)),
             ("[1, 2, 3][-1]", EvalError::IndexOutOfBounds(-1)),
+            (
+                "1[0]",
+                EvalError::UnsupportedIndex {
+                    left: int(1),
+                    index: int(0),
+                },
+            ),
+            (
+                r#"[1]["a"]"#,
+                EvalError::UnsupportedIndex {
+                    left: Object::Array(vec![int(1)]),
+                    index: string("a"),
+                },
+            ),
         ]);
     }
 
     #[test]
-    fn hash_literals() {
+    fn hashes() {
         let input = r#"
             let two = "two";
             {
@@ -727,37 +752,64 @@ addTwo(2);";
             ("{true: 5}[true]", int(5)),
             ("{false: 5}[false]", int(5)),
         ]);
+
+        // Functions compare by identity, so match on the variant instead.
+        let result = eval_err(r#"{"name": "Monkey"}[fn(x) { x }];"#);
+        assert!(
+            matches!(result, EvalError::UnsupportedHashKey(Object::Function(_))),
+            "got: {result:?}"
+        );
     }
 
     #[test]
-    fn builtins() {
+    fn builtin_len() {
         assert_evals(&[
             (r#"len("")"#, int(0)),
             (r#"len("four")"#, int(4)),
             (r#"len("hello world")"#, int(11)),
             ("len([1, 2, 3])", int(3)),
             ("len([])", int(0)),
-            ("first([1, 2, 3])", int(1)),
-            ("first([])", null()),
-            ("last([1, 2, 3])", int(3)),
-            ("last([])", null()),
-            ("rest([1, 2, 3])", array(&[int(2), int(3)])),
-            ("rest([])", null()),
-            ("push([], 1)", array(&[int(1)])),
-            (r#"puts("hello", "world!")"#, null()),
         ]);
         assert_eval_errors(&[
             (r"len(1)", unsupported_argument(Builtin::Len, int(1))),
             (r#"len("one", "two")"#, wrong_argument_count(1, 2)),
-            ("first(1)", unsupported_argument(Builtin::First, int(1))),
-            ("last(1)", unsupported_argument(Builtin::Last, int(1))),
-            ("push(1, 1)", unsupported_argument(Builtin::Push, int(1))),
         ]);
+    }
+
+    #[test]
+    fn builtin_first() {
+        assert_evals(&[("first([1, 2, 3])", int(1)), ("first([])", null())]);
+        assert_eval_errors(&[("first(1)", unsupported_argument(Builtin::First, int(1)))]);
+    }
+
+    #[test]
+    fn builtin_last() {
+        assert_evals(&[("last([1, 2, 3])", int(3)), ("last([])", null())]);
+        assert_eval_errors(&[("last(1)", unsupported_argument(Builtin::Last, int(1)))]);
+    }
+
+    #[test]
+    fn builtin_rest() {
+        assert_evals(&[
+            ("rest([1, 2, 3])", array(&[int(2), int(3)])),
+            ("rest([])", null()),
+        ]);
+    }
+
+    #[test]
+    fn builtin_push() {
+        assert_evals(&[("push([], 1)", array(&[int(1)]))]);
+        assert_eval_errors(&[("push(1, 1)", unsupported_argument(Builtin::Push, int(1)))]);
+    }
+
+    #[test]
+    fn builtin_puts() {
+        assert_evals(&[(r#"puts("hello", "world!")"#, null())]);
     }
 
     // From the book's REPL examples, not its tests.
     #[test]
-    fn array_builtins_in_monkey() {
+    fn higher_order_functions() {
         let rest_chain = "let a = [1, 2, 3, 4];";
         let map = "
             let map = fn(arr, f) {
@@ -815,7 +867,7 @@ addTwo(2);";
     }
 
     #[test]
-    fn error_handling() {
+    fn error_propagation() {
         assert_eval_errors(&[
             (
                 "5 + true;",
@@ -824,10 +876,6 @@ addTwo(2);";
             (
                 "5 + true; 5;",
                 mismatched_types(int(5), InfixOperator::Add, boolean(true)),
-            ),
-            (
-                "-true",
-                unsupported_prefix_operator(PrefixOperator::Neg, boolean(true)),
             ),
             (
                 "true + false;",
@@ -850,42 +898,6 @@ addTwo(2);";
 }",
                 unsupported_infix_operator(boolean(true), InfixOperator::Add, boolean(false)),
             ),
-            ("foobar", EvalError::UnknownIdentifier("foobar".to_string())),
-            // Not in the book: the book doesn't check the number of
-            // arguments.
-            ("fn(x) { x; }()", wrong_argument_count(1, 0)),
-            ("fn(x) { x; }(42, 27)", wrong_argument_count(1, 2)),
-            ("fn() { 42; }(27)", wrong_argument_count(0, 1)),
-            ("fn(a, b) { a + b; }(42)", wrong_argument_count(2, 1)),
-            (
-                "fn(a, b) { a + b; }(42, 27, 351)",
-                wrong_argument_count(2, 3),
-            ),
-            (
-                r#""Hello" - "World""#,
-                unsupported_infix_operator(string("Hello"), InfixOperator::Sub, string("World")),
-            ),
-            (
-                "1[0]",
-                EvalError::UnsupportedIndex {
-                    left: int(1),
-                    index: int(0),
-                },
-            ),
-            (
-                r#"[1]["a"]"#,
-                EvalError::UnsupportedIndex {
-                    left: Object::Array(vec![int(1)]),
-                    index: string("a"),
-                },
-            ),
         ]);
-
-        // Functions compare by identity, so match on the variant instead.
-        let result = eval_err(r#"{"name": "Monkey"}[fn(x) { x }];"#);
-        assert!(
-            matches!(result, EvalError::UnsupportedHashKey(Object::Function(_))),
-            "got: {result:?}"
-        );
     }
 }
