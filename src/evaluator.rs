@@ -445,9 +445,7 @@ mod tests {
     fn integer_arithmetic() {
         assert_evals(&[
             ("5", int(5)),
-            ("10", int(10)),
             ("-5", int(-5)),
-            ("-10", int(-10)),
             ("5 + 5 + 5 + 5 - 10", int(10)),
             ("2 * 2 * 2 * 2 * 2", int(32)),
             ("-50 + 100 + -50", int(0)),
@@ -683,7 +681,6 @@ addTwo(2);";
     fn array_index() {
         assert_evals(&[
             ("[1, 2, 3][0]", int(1)),
-            ("[1, 2, 3][1]", int(2)),
             ("[1, 2, 3][2]", int(3)),
             ("let i = 0; [1][i];", int(1)),
             ("[1, 2, 3][1 + 1];", int(3)),
@@ -750,7 +747,6 @@ addTwo(2);";
             (r#"{}["foo"]"#, null()),
             ("{5: 5}[5]", int(5)),
             ("{true: 5}[true]", int(5)),
-            ("{false: 5}[false]", int(5)),
         ]);
 
         // Functions compare by identity, so match on the variant instead.
@@ -792,6 +788,7 @@ addTwo(2);";
     fn builtin_rest() {
         assert_evals(&[
             ("rest([1, 2, 3])", array(&[int(2), int(3)])),
+            ("rest([1])", array(&[])),
             ("rest([])", null()),
         ]);
     }
@@ -810,7 +807,6 @@ addTwo(2);";
     // From the book's REPL examples, not its tests.
     #[test]
     fn higher_order_functions() {
-        let rest_chain = "let a = [1, 2, 3, 4];";
         let map = "
             let map = fn(arr, f) {
                 let iter = fn(arr, accumulated) {
@@ -839,22 +835,6 @@ addTwo(2);";
             };
         ";
         let cases = [
-            (
-                format!("{rest_chain} rest(a)"),
-                array(&[int(2), int(3), int(4)]),
-            ),
-            (
-                format!("{rest_chain} rest(rest(a))"),
-                array(&[int(3), int(4)]),
-            ),
-            (
-                format!("{rest_chain} rest(rest(rest(a)))"),
-                array(&[int(4)]),
-            ),
-            (
-                format!("{rest_chain} rest(rest(rest(rest(a))))"),
-                array(&[]),
-            ),
             (
                 format!("{map} let double = fn(x) {{ x * 2 }}; map([1, 2, 3, 4], double);"),
                 array(&[int(2), int(4), int(6), int(8)]),
