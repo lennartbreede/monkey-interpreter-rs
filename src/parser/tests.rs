@@ -320,7 +320,6 @@ fn operator_precedence() {
             "add(a * b[2], b[1], 2 * [1, 2][1])",
             "add((a * (b[2])), (b[1]), (2 * ([1, 2][1])))",
         ),
-        // Not in the book: strings display with quotes.
         (r#""a" + "b""#, r#"("a" + "b")"#),
         (r#"{"a": a}"#, r#"{"a": a}"#),
     ];
@@ -330,7 +329,6 @@ fn operator_precedence() {
     }
 }
 
-// Not in the book: the book lexes `"foo` as a normal string.
 #[test]
 fn unterminated_string() {
     assert_eq!(

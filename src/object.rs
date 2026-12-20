@@ -13,7 +13,7 @@ pub struct Function {
     pub env: Env,
 }
 
-// Not derived: functions compare by identity, like in the book, so
+// Not derived: functions compare by identity, so
 // `let a = fn() {}; a == a` is true but two separately created functions
 // are never equal, even with the same parameters and body. This only
 // works because a `Function` always lives behind an `Rc`: cloning an

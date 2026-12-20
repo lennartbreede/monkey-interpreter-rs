@@ -260,7 +260,6 @@ if (5 < 10) {
         }
     }
 
-    // Not in the book: the book lexes `"foo` as a normal string.
     #[test]
     fn unterminated_string() {
         let input = r#""foo"#;

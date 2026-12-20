@@ -583,27 +583,24 @@ mod tests {
     #[test]
     fn equality() {
         assert_evals(&[
-            // Not in the book: strings compare by value (the book has no == for strings)
+            // Strings and arrays compare by value.
             (r#""a" == "a""#, boolean(true)),
             (r#""a" == "b""#, boolean(false)),
             (r#""a" != "a""#, boolean(false)),
             (r#""a" != "b""#, boolean(true)),
-            // Not in the book: arrays compare by value
             ("[1, 2, 3] == [1, 2, 3]", boolean(true)),
             ("[1, 2, 3] == [2, 3]", boolean(false)),
             ("[1, 2, 3] != [1, 2, 3]", boolean(false)),
             ("[1, 2, 3] != [2, 3]", boolean(true)),
-            // Not in the book: functions compare by identity, so a function equals
-            // itself (and its copies), but never another function, even an identical
-            // one.
+            // Functions compare by identity: a function equals itself (and its
+            // copies), but never another function, even an identical one.
             ("let a = fn() {}; a == a", boolean(true)),
             ("let a = fn() {}; let b = a; a == b", boolean(true)),
             ("let a = fn() {}; let b = fn() {}; a == b", boolean(false)),
             ("let a = fn() {}; let b = fn() {}; a != b", boolean(true)),
             ("fn() {} == fn() {}", boolean(false)),
-            // Matches the book: `==` and `!=` on values of different types give
-            // `false` and `true` instead of an error (previously `MismatchedTypes`),
-            // so a possibly-`null` value can be compared. Every other operator still
+            // Values of different types are unequal instead of an error, so a
+            // possibly-`null` value can be compared. Every other operator still
             // rejects mixed types (see `error_propagation`).
             ("1 == true", boolean(false)),
             ("1 != true", boolean(true)),
@@ -627,16 +624,13 @@ mod tests {
                 int(20),
             ),
             ("fn(x) { x; }(5)", int(5)),
-            // Not in the book: arguments must be evaluated in the caller's
-            // environment, not in the callee's.
+            // Arguments are evaluated in the caller's environment, not the callee's.
             (
                 "let f = fn(a) { a; }; let g = fn(b) { f(b); }; g(5);",
                 int(5),
             ),
         ]);
         assert_eval_errors(&[
-            // Not in the book: the book doesn't check the number of
-            // arguments.
             ("fn(x) { x; }()", wrong_argument_count(1, 0)),
             ("fn(x) { x; }(42, 27)", wrong_argument_count(1, 2)),
             ("fn() { 42; }(27)", wrong_argument_count(0, 1)),
@@ -664,7 +658,7 @@ addTwo(2);";
         assert_evals(&[("[1, 2 * 2, 3 + 3]", array(&[int(1), int(4), int(6)]))]);
     }
 
-    // Not in the book: strings display with quotes, so `1` and `"1"` differ.
+    // Strings display with quotes, so `1` and `"1"` differ.
     #[test]
     fn display() {
         let cases = [
@@ -804,7 +798,6 @@ addTwo(2);";
         assert_evals(&[(r#"puts("hello", "world!")"#, null())]);
     }
 
-    // From the book's REPL examples, not its tests.
     #[test]
     fn higher_order_functions() {
         let map = "
