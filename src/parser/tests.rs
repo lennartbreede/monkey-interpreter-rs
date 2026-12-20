@@ -17,10 +17,18 @@ fn parse_errors(input: &str) -> Vec<ParseError> {
 }
 
 #[track_caller]
-fn parse_expression(input: &str) -> Expression {
+fn parse_statement(input: &str) -> Statement {
     match parse(input).as_slice() {
-        [Statement::Expression(expression)] => expression.clone(),
-        statements => panic!("input: {input}\nexpected one expression, got: {statements:?}"),
+        [statement] => statement.clone(),
+        statements => panic!("input: {input}\nexpected one statement, got: {statements:?}"),
+    }
+}
+
+#[track_caller]
+fn parse_expression(input: &str) -> Expression {
+    match parse_statement(input) {
+        Statement::Expression(expression) => expression,
+        statement => panic!("input: {input}\nexpected an expression, got: {statement:?}"),
     }
 }
 
@@ -28,6 +36,13 @@ fn parse_expression(input: &str) -> Expression {
 fn assert_parses(cases: &[(&str, Expression)]) {
     for (input, expected) in cases {
         assert_eq!(&parse_expression(input), expected, "input: {input}");
+    }
+}
+
+#[track_caller]
+fn assert_parses_statements(cases: &[(&str, Statement)]) {
+    for (input, expected) in cases {
+        assert_eq!(&parse_statement(input), expected, "input: {input}");
     }
 }
 
@@ -69,6 +84,10 @@ fn function(parameters: &[&str], body: Vec<Statement>) -> Expression {
     }
 }
 
+fn array(items: &[Expression]) -> Expression {
+    Expression::Array(items.to_vec())
+}
+
 fn hash(pairs: &[(Expression, Expression)]) -> Expression {
     Expression::Hash(pairs.to_vec())
 }
@@ -92,97 +111,104 @@ fn expr_stmt(value: Expression) -> Statement {
     Statement::Expression(value)
 }
 
-fn prefix_stmt(operator: PrefixOperator, operand: Expression) -> Statement {
-    expr_stmt(prefix(operator, operand))
-}
-
-fn infix_stmt(left: Expression, operator: InfixOperator, right: Expression) -> Statement {
-    expr_stmt(infix(left, operator, right))
-}
-
-fn if_stmt(alternative: Option<&str>) -> Statement {
-    expr_stmt(Expression::If {
-        condition: Box::new(infix(ident("x"), InfixOperator::Lt, ident("y"))),
-        consequence: block(vec![expr_stmt(ident("x"))]),
-        alternative: alternative.map(|s| block(vec![expr_stmt(ident(s))])),
-    })
-}
-
 #[test]
 fn let_statements() {
-    let input = "let x = 5;
-let y = true;
-let foobar = y;";
-    let statements = parse(input);
-    let expected = [
-        let_stmt("x", int(5)),
-        let_stmt("y", boolean(true)),
-        let_stmt("foobar", ident("y")),
-    ];
-    assert_eq!(statements, expected)
+    assert_parses_statements(&[
+        ("let x = 5;", let_stmt("x", int(5))),
+        ("let y = true;", let_stmt("y", boolean(true))),
+        ("let foobar = y;", let_stmt("foobar", ident("y"))),
+    ]);
 }
 
 #[test]
 fn return_statements() {
-    let input = "return 5;
-return 10;
-return 993322;";
-    let statements = parse(input);
-    let expected = [
-        return_stmt(int(5)),
-        return_stmt(int(10)),
-        return_stmt(int(993322)),
-    ];
-    assert_eq!(statements, expected)
+    assert_parses_statements(&[
+        ("return 5;", return_stmt(int(5))),
+        ("return 10;", return_stmt(int(10))),
+        ("return 993322;", return_stmt(int(993322))),
+    ]);
 }
 
 #[test]
-fn identifier_expressions() {
-    assert_parses(&[("foobar;", ident("foobar"))]);
-}
-
-#[test]
-fn integer_literal_expressions() {
-    assert_parses(&[("5;", int(5))]);
-}
-
-#[test]
-fn boolean_expressions() {
-    let input = "true;
-false;";
-    let statements = parse(input);
-    let expected = [expr_stmt(boolean(true)), expr_stmt(boolean(false))];
-    assert_eq!(statements, expected);
-}
-
-#[test]
-fn string_expressions() {
-    assert_parses(&[(r#""hello world";"#, string("hello world"))]);
-}
-
-#[test]
-fn if_expressions() {
-    let input = "if (x < y) { x };
-if (x < y) { x } else { y }";
-    let statements = parse(input);
-    let expected = [if_stmt(None), if_stmt(Some("y"))];
-    assert_eq!(statements, expected);
-}
-
-#[test]
-fn function_expressions() {
-    assert_parses(&[(
-        "fn(x, y) { x + y; }",
-        function(
-            &["x", "y"],
-            vec![infix_stmt(ident("x"), InfixOperator::Add, ident("y"))],
-        ),
-    )]);
-}
-
-#[test]
-fn function_parameters() {
+fn literals() {
     assert_parses(&[
+        ("foobar;", ident("foobar")),
+        ("5;", int(5)),
+        ("true;", boolean(true)),
+        ("false;", boolean(false)),
+        (r#""hello world";"#, string("hello world")),
+    ]);
+}
+
+#[test]
+fn prefix_operators() {
+    assert_parses(&[
+        ("!5;", prefix(PrefixOperator::Not, int(5))),
+        ("-15;", prefix(PrefixOperator::Neg, int(15))),
+        ("!true;", prefix(PrefixOperator::Not, boolean(true))),
+        ("!false;", prefix(PrefixOperator::Not, boolean(false))),
+    ]);
+}
+
+#[test]
+fn infix_operators() {
+    assert_parses(&[
+        ("5 + 5;", infix(int(5), InfixOperator::Add, int(5))),
+        ("5 - 5;", infix(int(5), InfixOperator::Sub, int(5))),
+        ("5 * 5;", infix(int(5), InfixOperator::Mul, int(5))),
+        ("5 / 5;", infix(int(5), InfixOperator::Div, int(5))),
+        ("5 > 5;", infix(int(5), InfixOperator::Gt, int(5))),
+        ("5 < 5;", infix(int(5), InfixOperator::Lt, int(5))),
+        ("5 == 5;", infix(int(5), InfixOperator::Eq, int(5))),
+        ("5 != 5;", infix(int(5), InfixOperator::NotEq, int(5))),
+        (
+            "true == true;",
+            infix(boolean(true), InfixOperator::Eq, boolean(true)),
+        ),
+        (
+            "true != false;",
+            infix(boolean(true), InfixOperator::NotEq, boolean(false)),
+        ),
+        (
+            "false == false;",
+            infix(boolean(false), InfixOperator::Eq, boolean(false)),
+        ),
+    ]);
+}
+
+#[test]
+fn conditionals() {
+    let condition = || Box::new(infix(ident("x"), InfixOperator::Lt, ident("y")));
+    assert_parses(&[
+        (
+            "if (x < y) { x };",
+            Expression::If {
+                condition: condition(),
+                consequence: block(vec![expr_stmt(ident("x"))]),
+                alternative: None,
+            },
+        ),
+        (
+            "if (x < y) { x } else { y }",
+            Expression::If {
+                condition: condition(),
+                consequence: block(vec![expr_stmt(ident("x"))]),
+                alternative: Some(block(vec![expr_stmt(ident("y"))])),
+            },
+        ),
+    ]);
+}
+
+#[test]
+fn functions() {
+    assert_parses(&[
+        (
+            "fn(x, y) { x + y; }",
+            function(
+                &["x", "y"],
+                vec![expr_stmt(infix(ident("x"), InfixOperator::Add, ident("y")))],
+            ),
+        ),
         ("fn() {}", function(&[], vec![])),
         ("fn(x) {}", function(&["x"], vec![])),
         ("fn(x, y, z) {}", function(&["x", "y", "z"], vec![])),
@@ -190,7 +216,7 @@ fn function_parameters() {
 }
 
 #[test]
-fn call_expressions() {
+fn calls() {
     assert_parses(&[(
         "add(1, 2 * 3, 4 + 5);",
         Expression::Call {
@@ -205,56 +231,10 @@ fn call_expressions() {
 }
 
 #[test]
-fn prefix_expressions() {
-    let input = "!5;
--15;
-!true;
-!false;";
-    let statements = parse(input);
-    let expected = [
-        prefix_stmt(PrefixOperator::Not, int(5)),
-        prefix_stmt(PrefixOperator::Neg, int(15)),
-        prefix_stmt(PrefixOperator::Not, boolean(true)),
-        prefix_stmt(PrefixOperator::Not, boolean(false)),
-    ];
-    assert_eq!(statements, expected);
-}
-
-#[test]
-fn infix_expressions() {
-    let input = "5 + 5;
-5 - 5;
-5 * 5;
-5 / 5;
-5 > 5;
-5 < 5;
-5 == 5;
-5 != 5;
-true == true;
-true != false;
-false == false;";
-    let statements = parse(input);
-    let expected = [
-        infix_stmt(int(5), InfixOperator::Add, int(5)),
-        infix_stmt(int(5), InfixOperator::Sub, int(5)),
-        infix_stmt(int(5), InfixOperator::Mul, int(5)),
-        infix_stmt(int(5), InfixOperator::Div, int(5)),
-        infix_stmt(int(5), InfixOperator::Gt, int(5)),
-        infix_stmt(int(5), InfixOperator::Lt, int(5)),
-        infix_stmt(int(5), InfixOperator::Eq, int(5)),
-        infix_stmt(int(5), InfixOperator::NotEq, int(5)),
-        infix_stmt(boolean(true), InfixOperator::Eq, boolean(true)),
-        infix_stmt(boolean(true), InfixOperator::NotEq, boolean(false)),
-        infix_stmt(boolean(false), InfixOperator::Eq, boolean(false)),
-    ];
-    assert_eq!(statements, expected);
-}
-
-#[test]
-fn array() {
+fn arrays() {
     assert_parses(&[(
         "[1, 2 * 2, 3 + 3]",
-        Expression::Array(vec![
+        array(&[
             int(1),
             infix(int(2), InfixOperator::Mul, int(2)),
             infix(int(3), InfixOperator::Add, int(3)),
@@ -263,36 +243,7 @@ fn array() {
 }
 
 #[test]
-fn hash_string_keys() {
-    assert_parses(&[(
-        r#"{"one": 1, "two": 2, "three": 3}"#,
-        hash(&[
-            (string("one"), int(1)),
-            (string("two"), int(2)),
-            (string("three"), int(3)),
-        ]),
-    )]);
-}
-
-#[test]
-fn hash_empty() {
-    assert_parses(&[("{}", hash(&[]))]);
-}
-
-#[test]
-fn hash_expression_values() {
-    assert_parses(&[(
-        r#"{"one": 0 + 1, "two": 10 - 8, "three": 15 / 5}"#,
-        hash(&[
-            (string("one"), infix(int(0), InfixOperator::Add, int(1))),
-            (string("two"), infix(int(10), InfixOperator::Sub, int(8))),
-            (string("three"), infix(int(15), InfixOperator::Div, int(5))),
-        ]),
-    )]);
-}
-
-#[test]
-fn index() {
+fn array_index() {
     assert_parses(&[(
         "myArray[1 + 1]",
         Expression::Index {
@@ -300,6 +251,29 @@ fn index() {
             index: Box::new(infix(int(1), InfixOperator::Add, int(1))),
         },
     )]);
+}
+
+#[test]
+fn hashes() {
+    assert_parses(&[
+        (
+            r#"{"one": 1, "two": 2, "three": 3}"#,
+            hash(&[
+                (string("one"), int(1)),
+                (string("two"), int(2)),
+                (string("three"), int(3)),
+            ]),
+        ),
+        ("{}", hash(&[])),
+        (
+            r#"{"one": 0 + 1, "two": 10 - 8, "three": 15 / 5}"#,
+            hash(&[
+                (string("one"), infix(int(0), InfixOperator::Add, int(1))),
+                (string("two"), infix(int(10), InfixOperator::Sub, int(8))),
+                (string("three"), infix(int(15), InfixOperator::Div, int(5))),
+            ]),
+        ),
+    ]);
 }
 
 #[test]
