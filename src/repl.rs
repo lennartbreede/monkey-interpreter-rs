@@ -41,7 +41,7 @@ pub fn run(mut input: impl BufRead, mut output: impl Write) -> io::Result<()> {
             return Ok(());
         }
 
-        let mut parser = Parser::new(Lexer::new(&line));
+        let mut parser = Parser::new(Lexer::new(line.trim_end()));
         match parser.parse_program() {
             Ok(program) => {
                 if program.statements.is_empty() {
