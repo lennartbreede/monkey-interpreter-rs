@@ -35,16 +35,6 @@ impl fmt::Debug for Environment {
     }
 }
 
-// Not derived, for the same reason as `Debug`: comparing contents would
-// follow the `Rc` cycle forever. Environments are compared by identity
-// instead, so two function objects are only equal if they captured the
-// very same environment.
-impl PartialEq for Environment {
-    fn eq(&self, other: &Self) -> bool {
-        std::ptr::eq(self, other)
-    }
-}
-
 pub fn new_shared() -> Env {
     Rc::new(RefCell::new(Environment {
         store: HashMap::new(),
