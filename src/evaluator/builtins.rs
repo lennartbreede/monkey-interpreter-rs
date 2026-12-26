@@ -16,42 +16,24 @@ fn len(arguments: &[Object]) -> Result<Object, EvalError> {
     match arguments {
         [Object::Str(text)] => Ok(Object::Integer(text.chars().count() as i64)),
         [Object::Array(array)] => Ok(Object::Integer(array.len() as i64)),
-        [other] => Err(EvalError::UnsupportedArgument {
-            builtin: Builtin::Len,
-            found: other.clone(),
-        }),
-        _ => Err(EvalError::WrongArgumentCount {
-            expected: 1,
-            found: arguments.len(),
-        }),
+        [other] => Err(unsupported(Builtin::Len, other)),
+        _ => Err(wrong_count(1, arguments)),
     }
 }
 
 fn first(arguments: &[Object]) -> Result<Object, EvalError> {
     match arguments {
         [Object::Array(array)] => Ok(array.first().cloned().unwrap_or(Object::Null)),
-        [other] => Err(EvalError::UnsupportedArgument {
-            builtin: Builtin::First,
-            found: other.clone(),
-        }),
-        _ => Err(EvalError::WrongArgumentCount {
-            expected: 1,
-            found: arguments.len(),
-        }),
+        [other] => Err(unsupported(Builtin::First, other)),
+        _ => Err(wrong_count(1, arguments)),
     }
 }
 
 fn last(arguments: &[Object]) -> Result<Object, EvalError> {
     match arguments {
         [Object::Array(array)] => Ok(array.last().cloned().unwrap_or(Object::Null)),
-        [other] => Err(EvalError::UnsupportedArgument {
-            builtin: Builtin::Last,
-            found: other.clone(),
-        }),
-        _ => Err(EvalError::WrongArgumentCount {
-            expected: 1,
-            found: arguments.len(),
-        }),
+        [other] => Err(unsupported(Builtin::Last, other)),
+        _ => Err(wrong_count(1, arguments)),
     }
 }
 
@@ -61,14 +43,8 @@ fn rest(arguments: &[Object]) -> Result<Object, EvalError> {
             [] => Ok(Object::Null),
             [_, tail @ ..] => Ok(Object::Array(tail.to_vec())),
         },
-        [other] => Err(EvalError::UnsupportedArgument {
-            builtin: Builtin::Rest,
-            found: other.clone(),
-        }),
-        _ => Err(EvalError::WrongArgumentCount {
-            expected: 1,
-            found: arguments.len(),
-        }),
+        [other] => Err(unsupported(Builtin::Rest, other)),
+        _ => Err(wrong_count(1, arguments)),
     }
 }
 
@@ -79,14 +55,8 @@ fn push(arguments: &[Object]) -> Result<Object, EvalError> {
             array.push(item.clone());
             Ok(Object::Array(array))
         }
-        [other, _] => Err(EvalError::UnsupportedArgument {
-            builtin: Builtin::Push,
-            found: other.clone(),
-        }),
-        _ => Err(EvalError::WrongArgumentCount {
-            expected: 2,
-            found: arguments.len(),
-        }),
+        [other, _] => Err(unsupported(Builtin::Push, other)),
+        _ => Err(wrong_count(2, arguments)),
     }
 }
 
@@ -99,4 +69,18 @@ fn puts(arguments: &[Object]) -> Object {
         }
     }
     Object::Null
+}
+
+fn unsupported(builtin: Builtin, found: &Object) -> EvalError {
+    EvalError::UnsupportedArgument {
+        builtin,
+        found: found.clone(),
+    }
+}
+
+fn wrong_count(expected: usize, arguments: &[Object]) -> EvalError {
+    EvalError::WrongArgumentCount {
+        expected,
+        found: arguments.len(),
+    }
 }
