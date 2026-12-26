@@ -60,6 +60,7 @@ impl fmt::Display for Expression {
         match self {
             Expression::Integer(value) => write!(f, "{value}"),
             Expression::Identifier(name) => write!(f, "{name}"),
+            Expression::Boolean(b) => write!(f, "{b}"),
             Expression::Str(string) => write!(f, "\"{string}\""),
             Expression::Array(array) => write!(f, "[{}]", display::join(array)),
             Expression::Hash(pairs) => {
@@ -73,7 +74,6 @@ impl fmt::Display for Expression {
                 operator,
                 right,
             } => write!(f, "({left} {operator} {right})"),
-            Expression::Boolean(b) => write!(f, "{b}"),
             Expression::If {
                 condition,
                 consequence,

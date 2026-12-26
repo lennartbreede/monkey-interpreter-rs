@@ -69,13 +69,13 @@ fn eval_statement(statement: &Statement, env: &Env) -> Result<Object> {
 fn eval_expression(expression: &Expression, env: &Env) -> Result<Object> {
     match expression {
         Expression::Integer(number) => Ok(Object::Integer(*number)),
-        Expression::Boolean(boolean) => Ok(Object::Boolean(*boolean)),
-        Expression::Str(text) => Ok(Object::Str(text.clone())),
         Expression::Identifier(name) => env
             .borrow()
             .get(name)
             .or_else(|| Builtin::lookup(name).map(Object::Builtin))
             .ok_or_else(|| EvalError::UnknownIdentifier(name.clone()).into()),
+        Expression::Boolean(boolean) => Ok(Object::Boolean(*boolean)),
+        Expression::Str(text) => Ok(Object::Str(text.clone())),
         Expression::Array(array) => Ok(Object::Array(eval_expressions(array, env)?)),
         Expression::Hash(pairs) => Ok(Object::Hash(eval_pairs(pairs, env)?)),
         Expression::Index { left, index } => {

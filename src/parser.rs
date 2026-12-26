@@ -130,12 +130,12 @@ impl Parser {
         match &self.current {
             Token::Int(_) => self.parse_integer(),
             Token::Ident(_) => self.parse_identifier(),
-            Token::Str(_) => Ok(self.parse_string()),
             Token::True | Token::False => Ok(self.parse_boolean()),
-            Token::Bang | Token::Minus => self.parse_prefix_operator(),
-            Token::LParen => self.parse_grouped(),
+            Token::Str(_) => Ok(self.parse_string()),
             Token::LBracket => self.parse_array(),
             Token::LBrace => self.parse_hash(),
+            Token::Bang | Token::Minus => self.parse_prefix_operator(),
+            Token::LParen => self.parse_grouped(),
             Token::If => self.parse_if(),
             Token::Fn => self.parse_function(),
             Token::UnterminatedString(s) => Err(ParseError::UnterminatedString(s.clone())),
@@ -161,6 +161,12 @@ impl Parser {
         Ok(Expression::Identifier(name))
     }
 
+    fn parse_boolean(&mut self) -> Expression {
+        let expr = Expression::Boolean(self.current == Token::True);
+        self.advance();
+        expr
+    }
+
     fn parse_string(&mut self) -> Expression {
         let Token::Str(value) = &self.current else {
             unreachable!("parse_prefix only dispatches Str here")
@@ -170,10 +176,21 @@ impl Parser {
         Expression::Str(value)
     }
 
-    fn parse_boolean(&mut self) -> Expression {
-        let expr = Expression::Boolean(self.current == Token::True);
-        self.advance();
-        expr
+    fn parse_array(&mut self) -> Result<Expression, ParseError> {
+        let array = self.parse_list(Delimiter::Bracket, |parser| {
+            parser.parse_expression(Precedence::Lowest)
+        })?;
+        Ok(Expression::Array(array))
+    }
+
+    fn parse_hash(&mut self) -> Result<Expression, ParseError> {
+        let pairs = self.parse_list(Delimiter::Brace, |parser| {
+            let key = parser.parse_expression(Precedence::Lowest)?;
+            parser.expect(Token::Colon)?;
+            let value = parser.parse_expression(Precedence::Lowest)?;
+            Ok((key, value))
+        })?;
+        Ok(Expression::Hash(pairs))
     }
 
     fn parse_prefix_operator(&mut self) -> Result<Expression, ParseError> {
@@ -224,20 +241,10 @@ impl Parser {
 
     fn parse_infix(&mut self, left: Expression) -> Result<Expression, ParseError> {
         match self.current {
-            Token::LParen => self.parse_call(left),
             Token::LBracket => self.parse_index(left),
+            Token::LParen => self.parse_call(left),
             _ => self.parse_infix_operator(left),
         }
-    }
-
-    fn parse_call(&mut self, left: Expression) -> Result<Expression, ParseError> {
-        let arguments = self.parse_list(Delimiter::Paren, |parser| {
-            parser.parse_expression(Precedence::Lowest)
-        })?;
-        Ok(Expression::Call {
-            function: Box::new(left),
-            arguments,
-        })
     }
 
     fn parse_index(&mut self, left: Expression) -> Result<Expression, ParseError> {
@@ -250,15 +257,14 @@ impl Parser {
         })
     }
 
-    fn parse_block(&mut self) -> Result<Block, ParseError> {
-        self.expect(Token::LBrace)?;
-        let mut statements = Vec::new();
-        while self.current != Token::RBrace && self.current != Token::Eof {
-            let statement = self.parse_statement()?;
-            statements.push(statement);
-        }
-        self.expect(Token::RBrace)?;
-        Ok(Block { statements })
+    fn parse_call(&mut self, left: Expression) -> Result<Expression, ParseError> {
+        let arguments = self.parse_list(Delimiter::Paren, |parser| {
+            parser.parse_expression(Precedence::Lowest)
+        })?;
+        Ok(Expression::Call {
+            function: Box::new(left),
+            arguments,
+        })
     }
 
     fn parse_infix_operator(&mut self, left: Expression) -> Result<Expression, ParseError> {
@@ -286,21 +292,15 @@ impl Parser {
         })
     }
 
-    fn parse_array(&mut self) -> Result<Expression, ParseError> {
-        let array = self.parse_list(Delimiter::Bracket, |parser| {
-            parser.parse_expression(Precedence::Lowest)
-        })?;
-        Ok(Expression::Array(array))
-    }
-
-    fn parse_hash(&mut self) -> Result<Expression, ParseError> {
-        let pairs = self.parse_list(Delimiter::Brace, |parser| {
-            let key = parser.parse_expression(Precedence::Lowest)?;
-            parser.expect(Token::Colon)?;
-            let value = parser.parse_expression(Precedence::Lowest)?;
-            Ok((key, value))
-        })?;
-        Ok(Expression::Hash(pairs))
+    fn parse_block(&mut self) -> Result<Block, ParseError> {
+        self.expect(Token::LBrace)?;
+        let mut statements = Vec::new();
+        while self.current != Token::RBrace && self.current != Token::Eof {
+            let statement = self.parse_statement()?;
+            statements.push(statement);
+        }
+        self.expect(Token::RBrace)?;
+        Ok(Block { statements })
     }
 
     fn parse_list<T>(
