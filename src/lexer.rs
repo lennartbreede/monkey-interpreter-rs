@@ -49,11 +49,11 @@ impl Lexer {
             ']' => Token::RBracket,
             '"' => return self.read_string(),
             _ if is_letter(ch) => {
-                let word = self.read_identifier();
+                let word = self.read_while(is_letter);
                 return Token::keyword(&word).unwrap_or(Token::Ident(word));
             }
             _ if ch.is_ascii_digit() => {
-                let number = self.read_number();
+                let number = self.read_while(|c| c.is_ascii_digit());
                 return Token::Int(number);
             }
             _ => Token::Illegal(ch),
@@ -69,17 +69,9 @@ impl Lexer {
         }
     }
 
-    fn read_identifier(&mut self) -> String {
+    fn read_while(&mut self, predicate: fn(char) -> bool) -> String {
         let start = self.position;
-        while self.current().is_some_and(is_letter) {
-            self.advance();
-        }
-        self.input[start..self.position].iter().collect()
-    }
-
-    fn read_number(&mut self) -> String {
-        let start = self.position;
-        while self.current().is_some_and(|c| c.is_ascii_digit()) {
+        while self.current().is_some_and(predicate) {
             self.advance();
         }
         self.input[start..self.position].iter().collect()
@@ -87,11 +79,7 @@ impl Lexer {
 
     fn read_string(&mut self) -> Token {
         self.advance(); // opening quote
-        let start = self.position;
-        while self.current().is_some_and(|c| c != '"') {
-            self.advance();
-        }
-        let contents = self.input[start..self.position].iter().collect();
+        let contents = self.read_while(|c| c != '"');
         if self.current().is_none() {
             return Token::UnterminatedString(contents);
         }
