@@ -97,8 +97,7 @@ impl Parser {
     }
 
     fn parse_let(&mut self) -> Result<Statement, ParseError> {
-        debug_assert_eq!(self.current, Token::Let);
-        self.advance();
+        self.expect(Token::Let)?;
         let name = self.expect_identifier()?;
         self.expect(Token::Assign)?;
         let value = self.parse_expression(Precedence::Lowest)?;
@@ -107,8 +106,7 @@ impl Parser {
     }
 
     fn parse_return(&mut self) -> Result<Statement, ParseError> {
-        debug_assert_eq!(self.current, Token::Return);
-        self.advance();
+        self.expect(Token::Return)?;
         let value = self.parse_expression(Precedence::Lowest)?;
         self.skip(&Token::Semicolon);
         Ok(Statement::Return(value))
@@ -200,8 +198,7 @@ impl Parser {
     }
 
     fn parse_if(&mut self) -> Result<Expression, ParseError> {
-        debug_assert_eq!(self.current, Token::If);
-        self.advance();
+        self.expect(Token::If)?;
         let condition = Box::new(self.parse_grouped()?);
         let consequence = self.parse_block()?;
         let alternative = if self.current == Token::Else {
@@ -219,8 +216,7 @@ impl Parser {
     }
 
     fn parse_function(&mut self) -> Result<Expression, ParseError> {
-        debug_assert_eq!(self.current, Token::Fn);
-        self.advance();
+        self.expect(Token::Fn)?;
         let parameters = self.parse_list(Delimiter::Paren, Self::expect_identifier)?;
         let body = self.parse_block()?;
         Ok(Expression::Function { parameters, body })
