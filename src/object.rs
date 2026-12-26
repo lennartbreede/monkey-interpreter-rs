@@ -71,12 +71,12 @@ pub enum HashKey {
 impl TryFrom<Object> for HashKey {
     type Error = Object;
 
-    fn try_from(value: Object) -> Result<Self, Self::Error> {
-        match value {
+    fn try_from(object: Object) -> Result<Self, Self::Error> {
+        match object {
             Object::Integer(number) => Ok(Self::Integer(number)),
             Object::Boolean(boolean) => Ok(Self::Boolean(boolean)),
             Object::Str(text) => Ok(Self::Str(text)),
-            _ => Err(value),
+            _ => Err(object),
         }
     }
 }
@@ -86,7 +86,7 @@ impl fmt::Display for HashKey {
         match self {
             Self::Integer(number) => write!(f, "{number}"),
             Self::Boolean(boolean) => write!(f, "{boolean}"),
-            Self::Str(string) => write!(f, "\"{string}\""),
+            Self::Str(text) => write!(f, "\"{text}\""),
         }
     }
 }
@@ -106,7 +106,7 @@ pub enum Object {
 impl Object {
     pub fn is_truthy(&self) -> bool {
         match self {
-            Object::Boolean(value) => *value,
+            Object::Boolean(boolean) => *boolean,
             Object::Null => false,
             _ => true,
         }
@@ -131,7 +131,7 @@ impl fmt::Display for Object {
         match self {
             Object::Integer(number) => write!(f, "{number}"),
             Object::Boolean(boolean) => write!(f, "{boolean}"),
-            Object::Str(string) => write!(f, "\"{string}\""),
+            Object::Str(text) => write!(f, "\"{text}\""),
             Object::Null => f.write_str("null"),
             Object::Function(function) => {
                 write!(f, "fn({}) {{ ... }}", function.parameters.join(", "))

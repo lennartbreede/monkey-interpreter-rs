@@ -33,7 +33,7 @@ impl fmt::Display for ParseError {
                 )
             }
             ParseError::IntegerTooLarge(literal) => write!(f, "integer `{literal}` too large"),
-            ParseError::UnterminatedString(s) => write!(f, "unterminated string `\"{s}`"),
+            ParseError::UnterminatedString(text) => write!(f, "unterminated string `\"{text}`"),
         }
     }
 }

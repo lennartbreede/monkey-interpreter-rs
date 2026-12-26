@@ -125,7 +125,7 @@ fn eval_expression(expression: &Expression, env: &Env) -> Result<Object> {
 fn eval_expressions(expressions: &[Expression], env: &Env) -> Result<Vec<Object>> {
     expressions
         .iter()
-        .map(|e| eval_expression(e, env))
+        .map(|expression| eval_expression(expression, env))
         .collect()
 }
 

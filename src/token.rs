@@ -65,8 +65,8 @@ impl fmt::Display for Token {
     /// Writes the token as it appears in source code.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let text = match self {
-            Token::Illegal(c) => return write!(f, "{c}"),
-            Token::UnterminatedString(s) => return write!(f, "\"{s}"),
+            Token::Illegal(ch) => return write!(f, "{ch}"),
+            Token::UnterminatedString(text) => return write!(f, "\"{text}"),
             Token::Eof => "EOF",
 
             Token::Ident(text) | Token::Int(text) => text.as_str(),

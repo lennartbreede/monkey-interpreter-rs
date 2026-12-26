@@ -69,7 +69,7 @@ impl fmt::Display for EvalError {
                 left.type_name(),
                 right.type_name()
             ),
-            EvalError::UnknownIdentifier(ident) => write!(f, "cannot find `{ident}` in this scope"),
+            EvalError::UnknownIdentifier(name) => write!(f, "cannot find `{name}` in this scope"),
             EvalError::ExpectedFunction { found } => {
                 write!(f, "expected function, found `{}`", found.type_name())
             }

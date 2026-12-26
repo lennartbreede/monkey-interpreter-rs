@@ -14,7 +14,7 @@ impl fmt::Display for Statement {
         match self {
             Statement::Let { name, value } => write!(f, "let {name} = {value};"),
             Statement::Return(value) => write!(f, "return {value};"),
-            Statement::Expression(value) => write!(f, "{value}"),
+            Statement::Expression(expression) => write!(f, "{expression}"),
         }
     }
 }
@@ -58,10 +58,10 @@ pub enum Expression {
 impl fmt::Display for Expression {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Expression::Integer(value) => write!(f, "{value}"),
+            Expression::Integer(number) => write!(f, "{number}"),
             Expression::Identifier(name) => write!(f, "{name}"),
-            Expression::Boolean(b) => write!(f, "{b}"),
-            Expression::Str(string) => write!(f, "\"{string}\""),
+            Expression::Boolean(boolean) => write!(f, "{boolean}"),
+            Expression::Str(text) => write!(f, "\"{text}\""),
             Expression::Array(array) => write!(f, "[{}]", display::join(array)),
             Expression::Hash(pairs) => {
                 let pairs = pairs.iter().map(|(key, value)| (key, value));

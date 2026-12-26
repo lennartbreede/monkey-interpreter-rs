@@ -113,9 +113,9 @@ impl Parser {
     }
 
     fn parse_expression_statement(&mut self) -> Result<Statement, ParseError> {
-        let value = self.parse_expression(Precedence::Lowest)?;
+        let expression = self.parse_expression(Precedence::Lowest)?;
         self.skip(&Token::Semicolon);
-        Ok(Statement::Expression(value))
+        Ok(Statement::Expression(expression))
     }
 
     fn parse_expression(&mut self, precedence: Precedence) -> Result<Expression, ParseError> {
@@ -138,7 +138,7 @@ impl Parser {
             Token::LParen => self.parse_grouped(),
             Token::If => self.parse_if(),
             Token::Fn => self.parse_function(),
-            Token::UnterminatedString(s) => Err(ParseError::UnterminatedString(s.clone())),
+            Token::UnterminatedString(text) => Err(ParseError::UnterminatedString(text.clone())),
             _ => Err(ParseError::ExpectedExpression {
                 found: self.current.clone(),
             }),
@@ -146,14 +146,14 @@ impl Parser {
     }
 
     fn parse_integer(&mut self) -> Result<Expression, ParseError> {
-        let Token::Int(number) = &self.current else {
+        let Token::Int(literal) = &self.current else {
             unreachable!("parse_prefix only dispatches Int here")
         };
-        let value = number
+        let number = literal
             .parse()
-            .map_err(|_| ParseError::IntegerTooLarge(number.clone()))?;
+            .map_err(|_| ParseError::IntegerTooLarge(literal.clone()))?;
         self.advance();
-        Ok(Expression::Integer(value))
+        Ok(Expression::Integer(number))
     }
 
     fn parse_identifier(&mut self) -> Result<Expression, ParseError> {
@@ -162,18 +162,18 @@ impl Parser {
     }
 
     fn parse_boolean(&mut self) -> Expression {
-        let expr = Expression::Boolean(self.current == Token::True);
+        let expression = Expression::Boolean(self.current == Token::True);
         self.advance();
-        expr
+        expression
     }
 
     fn parse_string(&mut self) -> Expression {
-        let Token::Str(value) = &self.current else {
+        let Token::Str(text) = &self.current else {
             unreachable!("parse_prefix only dispatches Str here")
         };
-        let value = value.clone();
+        let text = text.clone();
         self.advance();
-        Expression::Str(value)
+        Expression::Str(text)
     }
 
     fn parse_array(&mut self) -> Result<Expression, ParseError> {
@@ -209,9 +209,9 @@ impl Parser {
 
     fn parse_grouped(&mut self) -> Result<Expression, ParseError> {
         self.expect(Token::LParen)?;
-        let expr = self.parse_expression(Precedence::Lowest)?;
+        let expression = self.parse_expression(Precedence::Lowest)?;
         self.expect(Token::RParen)?;
-        Ok(expr)
+        Ok(expression)
     }
 
     fn parse_if(&mut self) -> Result<Expression, ParseError> {
@@ -305,10 +305,10 @@ impl Parser {
 
     fn parse_list<T>(
         &mut self,
-        delim: Delimiter,
+        delimiter: Delimiter,
         parse_item: impl Fn(&mut Self) -> Result<T, ParseError>,
     ) -> Result<Vec<T>, ParseError> {
-        let (open, close) = delim.pair();
+        let (open, close) = delimiter.pair();
         self.expect(open)?;
         let mut list = Vec::new();
         if self.current != close {

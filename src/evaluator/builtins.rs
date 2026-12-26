@@ -29,7 +29,7 @@ fn len(arguments: &[Object]) -> Result<Object, EvalError> {
 
 fn first(arguments: &[Object]) -> Result<Object, EvalError> {
     match arguments {
-        [Object::Array(items)] => Ok(items.first().cloned().unwrap_or(Object::Null)),
+        [Object::Array(array)] => Ok(array.first().cloned().unwrap_or(Object::Null)),
         [other] => Err(EvalError::UnsupportedArgument {
             builtin: Builtin::First,
             found: other.clone(),
@@ -43,7 +43,7 @@ fn first(arguments: &[Object]) -> Result<Object, EvalError> {
 
 fn last(arguments: &[Object]) -> Result<Object, EvalError> {
     match arguments {
-        [Object::Array(items)] => Ok(items.last().cloned().unwrap_or(Object::Null)),
+        [Object::Array(array)] => Ok(array.last().cloned().unwrap_or(Object::Null)),
         [other] => Err(EvalError::UnsupportedArgument {
             builtin: Builtin::Last,
             found: other.clone(),
@@ -57,7 +57,7 @@ fn last(arguments: &[Object]) -> Result<Object, EvalError> {
 
 fn rest(arguments: &[Object]) -> Result<Object, EvalError> {
     match arguments {
-        [Object::Array(items)] => match items.as_slice() {
+        [Object::Array(array)] => match array.as_slice() {
             [] => Ok(Object::Null),
             [_, tail @ ..] => Ok(Object::Array(tail.to_vec())),
         },
@@ -74,10 +74,10 @@ fn rest(arguments: &[Object]) -> Result<Object, EvalError> {
 
 fn push(arguments: &[Object]) -> Result<Object, EvalError> {
     match arguments {
-        [Object::Array(items), item] => {
-            let mut new_items = items.clone();
-            new_items.push(item.clone());
-            Ok(Object::Array(new_items))
+        [Object::Array(array), item] => {
+            let mut array = array.clone();
+            array.push(item.clone());
+            Ok(Object::Array(array))
         }
         [other, _] => Err(EvalError::UnsupportedArgument {
             builtin: Builtin::Push,

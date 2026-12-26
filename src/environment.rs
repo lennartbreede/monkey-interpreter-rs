@@ -30,8 +30,8 @@ impl Environment {
 // function, then its environment, then the function again, until the
 // stack overflows. Printing only the variable names breaks the cycle.
 impl fmt::Debug for Environment {
-    fn fmt(&self, fmt: &mut fmt::Formatter<'_>) -> fmt::Result {
-        fmt.debug_set().entries(self.store.keys()).finish()
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_set().entries(self.store.keys()).finish()
     }
 }
 
