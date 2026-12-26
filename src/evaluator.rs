@@ -180,25 +180,11 @@ fn eval_expression(expression: &Expression, env: &Env) -> Result<Object> {
         Expression::Index { left, index } => {
             let left = eval_expression(left, env)?;
             let index = eval_expression(index, env)?;
-            match (left, index) {
-                (Object::Array(array), Object::Integer(index)) => usize::try_from(index)
-                    .ok()
-                    .and_then(|i| array.get(i))
-                    .cloned()
-                    .ok_or_else(|| EvalError::IndexOutOfBounds(index).into()),
-                (Object::Hash(map), index) => {
-                    let key = HashKey::try_from(index).map_err(EvalError::UnsupportedHashKey)?;
-                    Ok(map.get(&key).cloned().unwrap_or(Object::Null))
-                }
-                (left, index) => Err(EvalError::UnsupportedIndex { left, index }.into()),
-            }
+            Ok(apply_index(left, index)?)
         }
         Expression::Prefix { operator, operand } => {
             let operand = eval_expression(operand, env)?;
-            match operator {
-                PrefixOperator::Not => Ok(apply_not(&operand)),
-                PrefixOperator::Neg => Ok(apply_neg(operand)?),
-            }
+            Ok(apply_prefix(*operator, operand)?)
         }
         Expression::Infix {
             left,
@@ -262,6 +248,31 @@ fn eval_call(function: &Expression, arguments: &[Expression], env: &Env) -> Resu
         Object::Function(callee) => apply_function(&callee, arguments),
         Object::Builtin(builtin) => Ok(builtins::apply(builtin, &arguments)?),
         _ => Err(EvalError::ExpectedFunction { found: function }.into()),
+    }
+}
+
+fn apply_index(left: Object, index: Object) -> std::result::Result<Object, EvalError> {
+    match (left, index) {
+        (Object::Array(array), Object::Integer(index)) => usize::try_from(index)
+            .ok()
+            .and_then(|i| array.get(i))
+            .cloned()
+            .ok_or(EvalError::IndexOutOfBounds(index)),
+        (Object::Hash(map), index) => {
+            let key = HashKey::try_from(index).map_err(EvalError::UnsupportedHashKey)?;
+            Ok(map.get(&key).cloned().unwrap_or(Object::Null))
+        }
+        (left, index) => Err(EvalError::UnsupportedIndex { left, index }),
+    }
+}
+
+fn apply_prefix(
+    operator: PrefixOperator,
+    operand: Object,
+) -> std::result::Result<Object, EvalError> {
+    match operator {
+        PrefixOperator::Not => Ok(apply_not(&operand)),
+        PrefixOperator::Neg => apply_neg(operand),
     }
 }
 
