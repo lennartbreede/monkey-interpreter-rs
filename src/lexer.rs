@@ -50,7 +50,7 @@ impl Lexer {
             '"' => return self.read_string(),
             _ if is_letter(ch) => {
                 let word = self.read_while(is_letter);
-                return Token::keyword(&word).unwrap_or(Token::Ident(word));
+                return Token::lookup(&word).unwrap_or(Token::Ident(word));
             }
             _ if ch.is_ascii_digit() => {
                 let number = self.read_while(|c| c.is_ascii_digit());

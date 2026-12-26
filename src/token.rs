@@ -47,7 +47,7 @@ pub enum Token {
 }
 
 impl Token {
-    pub fn keyword(word: &str) -> Option<Token> {
+    pub fn lookup(word: &str) -> Option<Token> {
         match word {
             "fn" => Some(Token::Fn),
             "let" => Some(Token::Let),
