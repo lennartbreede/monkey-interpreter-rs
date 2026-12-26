@@ -116,6 +116,128 @@ impl fmt::Display for Block {
 /// `return`, `eval_block` passes it on to the enclosing function.
 pub type Program = Block;
 
+pub fn modify<F, E>(expression: Expression, modifier: &mut F) -> Result<Expression, E>
+where
+    F: FnMut(Expression) -> Result<Expression, E>,
+{
+    let rebuilt = match expression {
+        leaf @ (Expression::Integer(_)
+        | Expression::Identifier(_)
+        | Expression::Boolean(_)
+        | Expression::Str(_)) => leaf,
+        Expression::Array(array) => Expression::Array(modify_all(array, modifier)?),
+        Expression::Hash(pairs) => {
+            let pairs = pairs
+                .into_iter()
+                .map(|(key, value)| {
+                    let key = modify(key, modifier)?;
+                    let value = modify(value, modifier)?;
+                    Ok((key, value))
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            Expression::Hash(pairs)
+        }
+        Expression::Index { left, index } => {
+            let left = modify(*left, modifier)?;
+            let index = modify(*index, modifier)?;
+            Expression::Index {
+                left: Box::new(left),
+                index: Box::new(index),
+            }
+        }
+        Expression::Prefix { operator, operand } => {
+            let operand = modify(*operand, modifier)?;
+            Expression::Prefix {
+                operator,
+                operand: Box::new(operand),
+            }
+        }
+        Expression::Infix {
+            left,
+            operator,
+            right,
+        } => {
+            let left = modify(*left, modifier)?;
+            let right = modify(*right, modifier)?;
+            Expression::Infix {
+                left: Box::new(left),
+                operator,
+                right: Box::new(right),
+            }
+        }
+        Expression::If {
+            condition,
+            consequence,
+            alternative,
+        } => {
+            let condition = modify(*condition, modifier)?;
+            let consequence = modify_block(consequence, modifier)?;
+            let alternative = alternative
+                .map(|alternative| modify_block(alternative, modifier))
+                .transpose()?;
+            Expression::If {
+                condition: Box::new(condition),
+                consequence,
+                alternative,
+            }
+        }
+        Expression::Function { parameters, body } => {
+            let body = modify_block(body, modifier)?;
+            Expression::Function { parameters, body }
+        }
+        Expression::Call {
+            function,
+            arguments,
+        } => {
+            let function = modify(*function, modifier)?;
+            let arguments = modify_all(arguments, modifier)?;
+            Expression::Call {
+                function: Box::new(function),
+                arguments,
+            }
+        }
+    };
+    modifier(rebuilt)
+}
+
+fn modify_all<F, E>(expressions: Vec<Expression>, modifier: &mut F) -> Result<Vec<Expression>, E>
+where
+    F: FnMut(Expression) -> Result<Expression, E>,
+{
+    expressions
+        .into_iter()
+        .map(|expression| modify(expression, modifier))
+        .collect()
+}
+
+pub fn modify_block<F, E>(block: Block, modifier: &mut F) -> Result<Block, E>
+where
+    F: FnMut(Expression) -> Result<Expression, E>,
+{
+    let statements = block
+        .statements
+        .into_iter()
+        .map(|statement| modify_statement(statement, modifier))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(Block { statements })
+}
+
+fn modify_statement<F, E>(statement: Statement, modifier: &mut F) -> Result<Statement, E>
+where
+    F: FnMut(Expression) -> Result<Expression, E>,
+{
+    match statement {
+        Statement::Let { name, value } => Ok(Statement::Let {
+            name,
+            value: modify(value, modifier)?,
+        }),
+        Statement::Return(value) => Ok(Statement::Return(modify(value, modifier)?)),
+        Statement::Expression(expression) => {
+            Ok(Statement::Expression(modify(expression, modifier)?))
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PrefixOperator {
     Neg,
@@ -163,6 +285,70 @@ mod tests {
     use super::*;
     use crate::lexer::Lexer;
     use crate::parser::Parser;
+
+    #[track_caller]
+    fn parse(input: &str) -> Program {
+        match Parser::new(Lexer::new(input)).parse_program() {
+            Ok(program) => program,
+            Err(errors) => panic!("input: {input}\nexpected no parse errors, got: {errors:?}"),
+        }
+    }
+
+    /// Turns every `1` into `2` and fails on `3`.
+    fn turn_one_into_two(expression: Expression) -> Result<Expression, &'static str> {
+        match expression {
+            Expression::Integer(1) => Ok(Expression::Integer(2)),
+            Expression::Integer(3) => Err("three"),
+            other => Ok(other),
+        }
+    }
+
+    #[track_caller]
+    fn assert_modifies(cases: &[(&str, &str)]) {
+        for &(input, expected) in cases {
+            let modified = modify_block(parse(input), &mut turn_one_into_two);
+            assert_eq!(modified, Ok(parse(expected)), "input: {input}");
+        }
+    }
+
+    #[track_caller]
+    fn assert_modify_errors(cases: &[(&str, &str)]) {
+        for &(input, expected) in cases {
+            let modified = modify_block(parse(input), &mut turn_one_into_two);
+            assert_eq!(modified, Err(expected), "input: {input}");
+        }
+    }
+
+    #[test]
+    fn modify() {
+        assert_modifies(&[
+            ("1", "2"),
+            ("x", "x"),
+            ("true", "true"),
+            (r#""a""#, r#""a""#),
+            ("[1, 1]", "[2, 2]"),
+            ("{1: 1}", "{2: 2}"),
+            ("[1][1]", "[2][2]"),
+            ("-1", "-2"),
+            ("1 + 1", "2 + 2"),
+            ("if (1) { 1 }", "if (2) { 2 }"),
+            ("if (1) { 1 } else { 1 }", "if (2) { 2 } else { 2 }"),
+            ("fn(x) { 1 }", "fn(x) { 2 }"),
+            ("fn() { 1 }(1)", "fn() { 2 }(2)"),
+            ("let x = 1;", "let x = 2;"),
+            ("return 1;", "return 2;"),
+            ("1; 1", "2; 2"),
+        ]);
+        assert_modify_errors(&[
+            ("3", "three"),
+            ("[1, 3]", "three"),
+            ("{1: 3}", "three"),
+            ("f(3)", "three"),
+            ("if (true) { return 3; }", "three"),
+            ("let x = fn() { 3 };", "three"),
+            ("1; 3", "three"),
+        ]);
+    }
 
     #[test]
     fn display() {
