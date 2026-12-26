@@ -136,15 +136,10 @@ type Result<T> = std::result::Result<T, Unwind>;
 /// unknown operator, an undefined identifier, or a call of something that is
 /// not a function. Evaluation stops at the first error.
 pub fn eval(program: &Program, env: &Env) -> std::result::Result<Object, EvalError> {
-    let mut result = Object::Null;
-    for statement in &program.statements {
-        result = match eval_statement(statement, env) {
-            Ok(object) => object,
-            Err(Unwind::Return(object)) => return Ok(object),
-            Err(Unwind::Error(eval_error)) => return Err(eval_error),
-        };
+    match eval_block(program, env) {
+        Ok(object) | Err(Unwind::Return(object)) => Ok(object),
+        Err(Unwind::Error(error)) => Err(error),
     }
-    Ok(result)
 }
 
 fn eval_block(block: &Block, env: &Env) -> Result<Object> {

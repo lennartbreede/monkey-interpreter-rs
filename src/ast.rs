@@ -112,6 +112,10 @@ impl fmt::Display for Block {
     }
 }
 
+/// A whole program: the top-level block. `eval` catches a top-level
+/// `return`, `eval_block` passes it on to the enclosing function.
+pub type Program = Block;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PrefixOperator {
     Neg,
@@ -151,20 +155,6 @@ impl fmt::Display for InfixOperator {
             InfixOperator::Eq => "==",
             InfixOperator::NotEq => "!=",
         })
-    }
-}
-
-#[derive(Debug, PartialEq)]
-pub struct Program {
-    pub statements: Vec<Statement>,
-}
-
-impl fmt::Display for Program {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        for statement in &self.statements {
-            write!(f, "{statement}")?;
-        }
-        Ok(())
     }
 }
 
