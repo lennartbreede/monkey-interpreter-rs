@@ -121,7 +121,7 @@ impl From<EvalError> for Unwind {
     }
 }
 
-type Result<T> = std::result::Result<T, Unwind>;
+type Result<T, E = Unwind> = std::result::Result<T, E>;
 
 /// Evaluates `program` in `env` and returns the value of its last statement.
 ///
@@ -135,7 +135,7 @@ type Result<T> = std::result::Result<T, Unwind>;
 /// Returns an [`EvalError`] if evaluation fails, e.g. on a type mismatch, an
 /// unknown operator, an undefined identifier, or a call of something that is
 /// not a function. Evaluation stops at the first error.
-pub fn eval(program: &Program, env: &Env) -> std::result::Result<Object, EvalError> {
+pub fn eval(program: &Program, env: &Env) -> Result<Object, EvalError> {
     match eval_block(program, env) {
         Ok(object) | Err(Unwind::Return(object)) => Ok(object),
         Err(Unwind::Error(error)) => Err(error),
@@ -251,7 +251,7 @@ fn eval_call(function: &Expression, arguments: &[Expression], env: &Env) -> Resu
     }
 }
 
-fn apply_index(left: Object, index: Object) -> std::result::Result<Object, EvalError> {
+fn apply_index(left: Object, index: Object) -> Result<Object, EvalError> {
     match (left, index) {
         (Object::Array(array), Object::Integer(index)) => usize::try_from(index)
             .ok()
@@ -266,10 +266,7 @@ fn apply_index(left: Object, index: Object) -> std::result::Result<Object, EvalE
     }
 }
 
-fn apply_prefix(
-    operator: PrefixOperator,
-    operand: Object,
-) -> std::result::Result<Object, EvalError> {
+fn apply_prefix(operator: PrefixOperator, operand: Object) -> Result<Object, EvalError> {
     match operator {
         PrefixOperator::Not => Ok(apply_not(&operand)),
         PrefixOperator::Neg => apply_neg(operand),
@@ -280,7 +277,7 @@ fn apply_not(operand: &Object) -> Object {
     Object::Boolean(!operand.is_truthy())
 }
 
-fn apply_neg(operand: Object) -> std::result::Result<Object, EvalError> {
+fn apply_neg(operand: Object) -> Result<Object, EvalError> {
     match operand {
         Object::Integer(number) => Ok(Object::Integer(-number)),
         _ => Err(EvalError::UnsupportedPrefixOperator {
@@ -290,11 +287,7 @@ fn apply_neg(operand: Object) -> std::result::Result<Object, EvalError> {
     }
 }
 
-fn apply_infix(
-    operator: InfixOperator,
-    left: Object,
-    right: Object,
-) -> std::result::Result<Object, EvalError> {
+fn apply_infix(operator: InfixOperator, left: Object, right: Object) -> Result<Object, EvalError> {
     match (operator, left, right) {
         (operator, Object::Integer(left), Object::Integer(right)) => {
             Ok(apply_integer_infix(operator, left, right))
