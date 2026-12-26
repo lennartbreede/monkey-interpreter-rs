@@ -236,39 +236,7 @@ fn eval_expression(expression: &Expression, env: &Env) -> Result<Object> {
         Expression::Call {
             function,
             arguments,
-        } => {
-            let function = eval_expression(function, env)?;
-            let arguments = eval_expressions(arguments, env)?;
-
-            let callee = match function {
-                Object::Function(callee) => callee,
-                Object::Builtin(builtin) => return Ok(builtins::apply(builtin, &arguments)?),
-                _ => return Err(EvalError::ExpectedFunction { found: function }.into()),
-            };
-
-            let Function {
-                parameters,
-                body,
-                env: captured,
-            } = &*callee;
-
-            if parameters.len() != arguments.len() {
-                return Err(EvalError::WrongArgumentCount {
-                    expected: parameters.len(),
-                    found: arguments.len(),
-                }
-                .into());
-            }
-
-            let inner = environment::new_enclosed(Rc::clone(captured));
-            for (name, value) in parameters.iter().zip(arguments) {
-                inner.borrow_mut().set(name, value);
-            }
-            match eval_block(body, &inner) {
-                Err(Unwind::Return(object)) => Ok(object),
-                other => other,
-            }
-        }
+        } => eval_call(function, arguments, env),
     }
 }
 
@@ -289,6 +257,17 @@ fn eval_pairs(pairs: &[(Expression, Expression)], env: &Env) -> Result<HashMap<H
             Ok((key, value))
         })
         .collect()
+}
+
+fn eval_call(function: &Expression, arguments: &[Expression], env: &Env) -> Result<Object> {
+    let function = eval_expression(function, env)?;
+    let arguments = eval_expressions(arguments, env)?;
+
+    match function {
+        Object::Function(callee) => apply_function(&callee, arguments),
+        Object::Builtin(builtin) => Ok(builtins::apply(builtin, &arguments)?),
+        _ => Err(EvalError::ExpectedFunction { found: function }.into()),
+    }
 }
 
 fn apply_not(operand: &Object) -> Object {
@@ -344,6 +323,31 @@ fn apply_integer_infix(operator: InfixOperator, left: i64, right: i64) -> Object
         InfixOperator::Lt => Object::Boolean(left < right),
         InfixOperator::Eq => Object::Boolean(left == right),
         InfixOperator::NotEq => Object::Boolean(left != right),
+    }
+}
+
+fn apply_function(callee: &Function, arguments: Vec<Object>) -> Result<Object> {
+    let Function {
+        parameters,
+        body,
+        env: captured,
+    } = callee;
+
+    if parameters.len() != arguments.len() {
+        return Err(EvalError::WrongArgumentCount {
+            expected: parameters.len(),
+            found: arguments.len(),
+        }
+        .into());
+    }
+
+    let inner = environment::new_enclosed(Rc::clone(captured));
+    for (name, value) in parameters.iter().zip(arguments) {
+        inner.borrow_mut().set(name, value);
+    }
+    match eval_block(body, &inner) {
+        Err(Unwind::Return(object)) => Ok(object),
+        other => other,
     }
 }
 
