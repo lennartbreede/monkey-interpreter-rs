@@ -86,6 +86,15 @@ fn unsupported_argument(builtin: Builtin, found: Object) -> EvalError {
     EvalError::UnsupportedArgument { builtin, found }
 }
 
+/// The quote of `input`, which must be a single expression.
+#[track_caller]
+fn quoted(input: &str) -> Object {
+    match parse(input).statements.as_slice() {
+        [Statement::Expression(expression)] => Object::Quote(expression.clone()),
+        _ => panic!("input: {input}\nexpected a single expression"),
+    }
+}
+
 #[test]
 fn integer_arithmetic() {
     assert_evals(&[
@@ -313,6 +322,7 @@ fn display() {
         ("if (false) { 1 }", "null"),
         ("fn(x, y) { x + y }", "fn(x, y) { ... }"),
         ("len", "builtin function len"),
+        ("quote(1 + 2)", "QUOTE((1 + 2))"),
     ];
     for (input, expected) in cases {
         assert_eq!(eval_ok(input).to_string(), expected, "input: {input}");
@@ -444,6 +454,26 @@ fn builtin_push() {
 #[test]
 fn builtin_puts() {
     assert_evals(&[(r#"puts("hello", "world!")"#, null())]);
+}
+
+#[test]
+fn quote() {
+    assert_evals(&[
+        ("quote(5)", quoted("5")),
+        ("quote(5 + 8)", quoted("5 + 8")),
+        ("quote(foobar)", quoted("foobar")),
+        ("quote(foobar + barfoo)", quoted("foobar + barfoo")),
+        ("let q = quote(1 + 2); q", quoted("1 + 2")),
+        ("let quote = 5; quote(x)", quoted("x")),
+    ]);
+    assert_eval_errors(&[
+        ("quote()", wrong_argument_count(1, 0)),
+        ("quote(1, 2)", wrong_argument_count(1, 2)),
+        (
+            "let q = quote(1); q()",
+            EvalError::ExpectedFunction { found: quoted("1") },
+        ),
+    ]);
 }
 
 #[test]

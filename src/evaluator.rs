@@ -142,6 +142,19 @@ fn eval_pairs(pairs: &[(Expression, Expression)], env: &Env) -> Result<HashMap<H
 }
 
 fn eval_call(function: &Expression, arguments: &[Expression], env: &Env) -> Result<Object> {
+    match function {
+        Expression::Identifier(name) if name == "quote" => {
+            return match arguments {
+                [argument] => Ok(eval_quote(argument, env)),
+                _ => Err(EvalError::WrongArgumentCount {
+                    expected: 1,
+                    found: arguments.len(),
+                }
+                .into()),
+            };
+        }
+        _ => {}
+    }
     let function = eval_expression(function, env)?;
     let arguments = eval_expressions(arguments, env)?;
 
@@ -150,6 +163,10 @@ fn eval_call(function: &Expression, arguments: &[Expression], env: &Env) -> Resu
         Object::Builtin(builtin) => Ok(builtins::apply(builtin, &arguments)?),
         _ => Err(EvalError::ExpectedFunction { found: function }.into()),
     }
+}
+
+fn eval_quote(argument: &Expression, _env: &Env) -> Object {
+    Object::Quote(argument.clone())
 }
 
 fn apply_index(left: Object, index: Object) -> Result<Object, EvalError> {

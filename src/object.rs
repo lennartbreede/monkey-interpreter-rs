@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::fmt;
 use std::rc::Rc;
 
-use crate::ast::Block;
+use crate::ast::{Block, Expression};
 use crate::display;
 use crate::environment::Env;
 
@@ -101,6 +101,7 @@ pub enum Object {
     Builtin(Builtin),
     Array(Vec<Object>),
     Hash(HashMap<HashKey, Object>),
+    Quote(Expression),
 }
 
 impl Object {
@@ -122,6 +123,7 @@ impl Object {
             Object::Builtin(_) => "builtin",
             Object::Array(_) => "array",
             Object::Hash(_) => "hash",
+            Object::Quote(_) => "quote",
         }
     }
 }
@@ -139,6 +141,7 @@ impl fmt::Display for Object {
             Object::Builtin(builtin) => write!(f, "builtin function {}", builtin.name()),
             Object::Array(array) => write!(f, "[{}]", display::join(array)),
             Object::Hash(map) => write!(f, "{{{}}}", display::join_pairs(map)),
+            Object::Quote(expression) => write!(f, "QUOTE({expression})"),
         }
     }
 }
