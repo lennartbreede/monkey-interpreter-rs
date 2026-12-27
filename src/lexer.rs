@@ -145,6 +145,7 @@ if (5 < 10) {
 "foo bar"
 [1, 2];
 {"foo": "bar"}
+macro(x, y) { x + y; };
 "#;
 
         let ident = |s: &str| Ident(s.to_string());
@@ -238,6 +239,19 @@ if (5 < 10) {
             Colon,
             string("bar"),
             RBrace,
+            Macro,
+            LParen,
+            ident("x"),
+            Comma,
+            ident("y"),
+            RParen,
+            LBrace,
+            ident("x"),
+            Plus,
+            ident("y"),
+            Semicolon,
+            RBrace,
+            Semicolon,
             Eof,
             Eof,
         ];

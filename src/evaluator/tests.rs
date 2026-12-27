@@ -253,6 +253,11 @@ fn equality() {
         ("let a = fn() {}; let b = fn() {}; a == b", boolean(false)),
         ("let a = fn() {}; let b = fn() {}; a != b", boolean(true)),
         ("fn() {} == fn() {}", boolean(false)),
+        // Macros too.
+        ("let m = macro() {}; m == m", boolean(true)),
+        ("let m = macro() {}; let n = m; m == n", boolean(true)),
+        ("macro() {} == macro() {}", boolean(false)),
+        ("fn() {} == macro() {}", boolean(false)),
         // Values of different types are unequal instead of an error, so a
         // possibly-`null` value can be compared. Every other operator still
         // rejects mixed types (see `error_propagation`).
@@ -294,6 +299,18 @@ fn calls() {
             wrong_argument_count(2, 3),
         ),
     ]);
+    // A macro is only called through macro expansion, never directly.
+    // Macros compare by identity, so match on the variant instead.
+    let result = eval_err("macro(x) { x }(1)");
+    assert!(
+        matches!(
+            result,
+            EvalError::ExpectedFunction {
+                found: Object::Macro(_)
+            }
+        ),
+        "got: {result:?}"
+    );
 }
 
 #[test]
@@ -321,6 +338,7 @@ fn display() {
         (r#"{"a": "b"}"#, r#"{"a": "b"}"#),
         ("if (false) { 1 }", "null"),
         ("fn(x, y) { x + y }", "fn(x, y) { ... }"),
+        ("macro(x, y) { x + y }", "macro(x, y) { ... }"),
         ("len", "builtin function len"),
         ("quote(1 + 2)", "QUOTE((1 + 2))"),
     ];

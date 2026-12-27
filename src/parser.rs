@@ -138,6 +138,7 @@ impl Parser {
             Token::LParen => self.parse_grouped(),
             Token::If => self.parse_if(),
             Token::Fn => self.parse_function(),
+            Token::Macro => self.parse_macro(),
             Token::UnterminatedString(text) => Err(ParseError::UnterminatedString(text.clone())),
             _ => Err(ParseError::ExpectedExpression {
                 found: self.current.clone(),
@@ -237,6 +238,13 @@ impl Parser {
         let parameters = self.parse_list(Delimiter::Paren, Self::expect_identifier)?;
         let body = self.parse_block()?;
         Ok(Expression::Function { parameters, body })
+    }
+
+    fn parse_macro(&mut self) -> Result<Expression, ParseError> {
+        self.expect(Token::Macro)?;
+        let parameters = self.parse_list(Delimiter::Paren, Self::expect_identifier)?;
+        let body = self.parse_block()?;
+        Ok(Expression::Macro { parameters, body })
     }
 
     fn parse_infix(&mut self, left: Expression) -> Result<Expression, ParseError> {

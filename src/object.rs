@@ -112,6 +112,7 @@ pub enum Object {
     Array(Vec<Object>),
     Hash(HashMap<HashKey, Object>),
     Quote(Expression),
+    Macro(Rc<Function>),
 }
 
 impl Object {
@@ -134,6 +135,7 @@ impl Object {
             Object::Array(_) => "array",
             Object::Hash(_) => "hash",
             Object::Quote(_) => "quote",
+            Object::Macro(_) => "macro",
         }
     }
 }
@@ -146,7 +148,9 @@ impl TryFrom<Object> for Expression {
             Object::Integer(number) => Ok(Self::Integer(number)),
             Object::Boolean(boolean) => Ok(Self::Boolean(boolean)),
             Object::Str(text) => Ok(Self::Str(text)),
-            Object::Null | Object::Function(_) | Object::Builtin(_) => Err(object),
+            Object::Null | Object::Function(_) | Object::Builtin(_) | Object::Macro(_) => {
+                Err(object)
+            }
             Object::Array(array) => {
                 let array = array
                     .into_iter()
@@ -184,6 +188,9 @@ impl fmt::Display for Object {
             Object::Array(array) => write!(f, "[{}]", display::join(array)),
             Object::Hash(map) => write!(f, "{{{}}}", display::join_pairs(map)),
             Object::Quote(expression) => write!(f, "QUOTE({expression})"),
+            Object::Macro(function) => {
+                write!(f, "macro({}) {{ ... }}", function.parameters.join(", "))
+            }
         }
     }
 }
@@ -197,6 +204,11 @@ mod tests {
     fn unquote() {
         let quoted = Expression::Identifier("x".to_string());
         let function = Object::Function(Rc::new(Function {
+            parameters: vec![],
+            body: Block { statements: vec![] },
+            env: environment::new_shared(),
+        }));
+        let macro_object = Object::Macro(Rc::new(Function {
             parameters: vec![],
             body: Block { statements: vec![] },
             env: environment::new_shared(),
@@ -232,6 +244,7 @@ mod tests {
                 Err(Object::Builtin(Builtin::Len)),
             ),
             (function.clone(), Err(function)),
+            (macro_object.clone(), Err(macro_object)),
             (
                 Object::Array(vec![Object::Integer(1), Object::Null]),
                 Err(Object::Null),

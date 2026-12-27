@@ -44,6 +44,7 @@ pub enum Token {
     If,
     Else,
     Return,
+    Macro,
 }
 
 impl Token {
@@ -56,6 +57,7 @@ impl Token {
             "if" => Some(Token::If),
             "else" => Some(Token::Else),
             "return" => Some(Token::Return),
+            "macro" => Some(Token::Macro),
             _ => None,
         }
     }
@@ -103,6 +105,7 @@ impl fmt::Display for Token {
             Token::If => "if",
             Token::Else => "else",
             Token::Return => "return",
+            Token::Macro => "macro",
         };
         f.write_str(text)
     }

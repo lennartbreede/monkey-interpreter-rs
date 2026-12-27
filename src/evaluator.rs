@@ -119,6 +119,11 @@ fn eval_expression(expression: &Expression, env: &Env) -> Result<Object> {
             function,
             arguments,
         } => eval_call(function, arguments, env),
+        Expression::Macro { parameters, body } => Ok(Object::Macro(Rc::new(Function {
+            parameters: parameters.clone(),
+            body: body.clone(),
+            env: Rc::clone(env),
+        }))),
     }
 }
 

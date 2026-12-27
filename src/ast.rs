@@ -53,6 +53,10 @@ pub enum Expression {
         function: Box<Expression>,
         arguments: Vec<Expression>,
     },
+    Macro {
+        parameters: Vec<String>,
+        body: Block,
+    },
 }
 
 impl fmt::Display for Expression {
@@ -93,6 +97,9 @@ impl fmt::Display for Expression {
                 arguments,
             } => {
                 write!(f, "{function}({})", display::join(arguments))
+            }
+            Expression::Macro { parameters, body } => {
+                write!(f, "macro({}) {body}", parameters.join(", "))
             }
         }
     }
@@ -195,6 +202,10 @@ where
                 function: Box::new(function),
                 arguments,
             }
+        }
+        Expression::Macro { parameters, body } => {
+            let body = modify_block(body, modifier)?;
+            Expression::Macro { parameters, body }
         }
     };
     modifier(rebuilt)
@@ -334,6 +345,7 @@ mod tests {
             ("if (1) { 1 }", "if (2) { 2 }"),
             ("if (1) { 1 } else { 1 }", "if (2) { 2 } else { 2 }"),
             ("fn(x) { 1 }", "fn(x) { 2 }"),
+            ("macro(x) { 1 }", "macro(x) { 2 }"),
             ("fn() { 1 }(1)", "fn() { 2 }(2)"),
             ("let x = 1;", "let x = 2;"),
             ("return 1;", "return 2;"),
@@ -367,6 +379,7 @@ mod tests {
             ("if (x < y) { x }", "if (x < y) { x }"),
             ("if (x < y) { x } else { y }", "if (x < y) { x } else { y }"),
             ("fn(x, y) { x + y; }", "fn(x, y) (x + y)"),
+            ("macro(x, y) { x + y; }", "macro(x, y) (x + y)"),
             ("add(1, 2 * 3)", "add(1, (2 * 3))"),
             (r#"[1, "a"]"#, r#"[1, "a"]"#),
             (r#"{"a": a}"#, r#"{"a": a}"#),

@@ -91,6 +91,13 @@ fn function(parameters: &[&str], body: Vec<Statement>) -> Expression {
     }
 }
 
+fn macro_literal(parameters: &[&str], body: Vec<Statement>) -> Expression {
+    Expression::Macro {
+        parameters: parameters.iter().map(ToString::to_string).collect(),
+        body: block(body),
+    }
+}
+
 fn array(items: &[Expression]) -> Expression {
     Expression::Array(items.to_vec())
 }
@@ -220,6 +227,28 @@ fn functions() {
         ("fn(x) {}", function(&["x"], vec![])),
         ("fn(x, y, z) {}", function(&["x", "y", "z"], vec![])),
     ]);
+}
+
+#[test]
+fn macros() {
+    assert_parses(&[
+        (
+            "macro(x, y) { x + y; }",
+            macro_literal(
+                &["x", "y"],
+                vec![expr_stmt(infix(ident("x"), InfixOperator::Add, ident("y")))],
+            ),
+        ),
+        ("macro() {}", macro_literal(&[], vec![])),
+        ("macro(x) {}", macro_literal(&["x"], vec![])),
+    ]);
+    assert_parse_errors(&[(
+        "macro x {}",
+        vec![ParseError::ExpectedToken {
+            expected: Token::LParen,
+            found: Token::Ident("x".to_string()),
+        }],
+    )]);
 }
 
 #[test]
