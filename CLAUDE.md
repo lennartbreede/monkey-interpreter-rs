@@ -76,7 +76,7 @@ The user tends toward premature optimization. **Priority is finishing the book.*
 
 Deferred on purpose; don't push these before the book is done. Add new ideas here.
 
-- **Evaluator:** division by zero and integer overflow (`+ - * /`, unary `-`) panic → `EvalError`s via `checked_*`. Distinguish "no value" from `null` (see the `Object::Null` decision). Deep or infinite recursion (`let f = fn() { f() }; f()`) overflows the stack and aborts the REPL → recursion depth limit with an `EvalError`.
+- **Evaluator:** division by zero and integer overflow (`+ - * /`, unary `-`) panic and crash the REPL → `EvalError`s via `checked_*` (the user wants this first after the book: never panic on user input). Distinguish "no value" from `null` (see the `Object::Null` decision). Deep or infinite recursion (`let f = fn() { f() }; f()`) overflows the stack and aborts the REPL → recursion depth limit with an `EvalError`.
 - **Lexer:** identifiers can't contain digits (`let foo1 = 1;` lexes as `foo`, `1` and fails with ``expected `=`, found `1` ``), like the book's `isLetter`. Fix: a letter first, then letters or digits (`read_while(|c| is_letter(c) || c.is_ascii_digit())`).
 - **Parser errors:** positions/spans (line, column); dedicated errors for unclosed delimiters, stray `)`, and `Token::Illegal` ("unexpected character"); follow-on errors after recovery inside blocks; `i64::MIN` can't be written as a literal; decide on stricter semicolons and trailing commas; an unterminated string's error message contains the rest of the input; shorten it once positions exist.
 - **AST:** pretty printer (`{:#}`).
