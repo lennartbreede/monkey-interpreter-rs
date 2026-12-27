@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::mem;
 use std::rc::Rc;
 
-use crate::ast::{Block, Expression, InfixOperator, PrefixOperator, Program, Statement};
+use crate::ast::{self, Block, Expression, InfixOperator, PrefixOperator, Program, Statement};
 use crate::environment::{self, Env};
 use crate::object::{Builtin, Function, HashKey, Object};
 
@@ -145,7 +145,7 @@ fn eval_call(function: &Expression, arguments: &[Expression], env: &Env) -> Resu
     match function {
         Expression::Identifier(name) if name == "quote" => {
             return match arguments {
-                [argument] => Ok(eval_quote(argument, env)),
+                [argument] => eval_quote(argument, env),
                 _ => Err(EvalError::WrongArgumentCount {
                     expected: 1,
                     found: arguments.len(),
@@ -165,8 +165,33 @@ fn eval_call(function: &Expression, arguments: &[Expression], env: &Env) -> Resu
     }
 }
 
-fn eval_quote(argument: &Expression, _env: &Env) -> Object {
-    Object::Quote(argument.clone())
+fn eval_quote(argument: &Expression, env: &Env) -> Result<Object> {
+    let expression = ast::modify(argument.clone(), &mut |expression| {
+        eval_unquote(expression, env)
+    })?;
+    Ok(Object::Quote(expression))
+}
+
+fn eval_unquote(expression: Expression, env: &Env) -> Result<Expression> {
+    match &expression {
+        Expression::Call {
+            function,
+            arguments,
+        } if matches!(function.as_ref(), Expression::Identifier(name) if name == "unquote") => {
+            match arguments.as_slice() {
+                [argument] => {
+                    let object = eval_expression(argument, env)?;
+                    Ok(Expression::try_from(object).map_err(EvalError::UnsupportedUnquote)?)
+                }
+                _ => Err(EvalError::WrongArgumentCount {
+                    expected: 1,
+                    found: arguments.len(),
+                }
+                .into()),
+            }
+        }
+        _ => Ok(expression),
+    }
 }
 
 fn apply_index(left: Object, index: Object) -> Result<Object, EvalError> {

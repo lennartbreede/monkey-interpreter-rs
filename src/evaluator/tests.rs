@@ -477,6 +477,50 @@ fn quote() {
 }
 
 #[test]
+fn unquote() {
+    assert_evals(&[
+        ("quote(unquote(4))", quoted("4")),
+        ("quote(unquote(4 + 4))", quoted("8")),
+        ("quote(8 + unquote(4 + 4))", quoted("8 + 8")),
+        ("quote(unquote(4 + 4) + 8)", quoted("8 + 8")),
+        ("let foobar = 8; quote(foobar)", quoted("foobar")),
+        ("let foobar = 8; quote(unquote(foobar))", quoted("8")),
+        ("quote(unquote(true))", quoted("true")),
+        ("quote(unquote(true == false))", quoted("false")),
+        ("quote(unquote(quote(4 + 4)))", quoted("4 + 4")),
+        (
+            "let quotedInfixExpression = quote(4 + 4); \
+             quote(unquote(4 + 4) + unquote(quotedInfixExpression))",
+            quoted("8 + (4 + 4)"),
+        ),
+        (r#"quote(unquote("a"))"#, quoted(r#""a""#)),
+        ("quote(unquote([1, 2]))", quoted("[1, 2]")),
+        (r#"quote(unquote({"a": 1}))"#, quoted(r#"{"a": 1}"#)),
+        ("quote(fn(x) { unquote(1 + 1) })", quoted("fn(x) { 2 }")),
+    ]);
+    assert_eval_errors(&[
+        (
+            "quote(unquote(len))",
+            EvalError::UnsupportedUnquote(Object::Builtin(Builtin::Len)),
+        ),
+        (
+            "quote(unquote(if (false) { 1 }))",
+            EvalError::UnsupportedUnquote(null()),
+        ),
+        (
+            "quote(unquote(x))",
+            EvalError::UnknownIdentifier("x".to_string()),
+        ),
+        ("quote(unquote(1, 2))", wrong_argument_count(1, 2)),
+        ("quote(unquote())", wrong_argument_count(1, 0)),
+        (
+            "unquote(1)",
+            EvalError::UnknownIdentifier("unquote".to_string()),
+        ),
+    ]);
+}
+
+#[test]
 fn higher_order_functions() {
     let map = "
             let map = fn(arr, f) {
