@@ -81,6 +81,16 @@ impl TryFrom<Object> for HashKey {
     }
 }
 
+impl From<HashKey> for Expression {
+    fn from(key: HashKey) -> Self {
+        match key {
+            HashKey::Integer(number) => Self::Integer(number),
+            HashKey::Boolean(boolean) => Self::Boolean(boolean),
+            HashKey::Str(text) => Self::Str(text),
+        }
+    }
+}
+
 impl fmt::Display for HashKey {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -128,6 +138,38 @@ impl Object {
     }
 }
 
+impl TryFrom<Object> for Expression {
+    type Error = Object;
+
+    fn try_from(object: Object) -> Result<Self, Self::Error> {
+        match object {
+            Object::Integer(number) => Ok(Self::Integer(number)),
+            Object::Boolean(boolean) => Ok(Self::Boolean(boolean)),
+            Object::Str(text) => Ok(Self::Str(text)),
+            Object::Null | Object::Function(_) | Object::Builtin(_) => Err(object),
+            Object::Array(array) => {
+                let array = array
+                    .into_iter()
+                    .map(Self::try_from)
+                    .collect::<Result<Vec<_>, _>>()?;
+                Ok(Self::Array(array))
+            }
+            Object::Hash(map) => {
+                let pairs = map
+                    .into_iter()
+                    .map(|(key, value)| {
+                        let key = Self::from(key);
+                        let value = Self::try_from(value)?;
+                        Ok((key, value))
+                    })
+                    .collect::<Result<Vec<_>, _>>()?;
+                Ok(Self::Hash(pairs))
+            }
+            Object::Quote(expression) => Ok(expression),
+        }
+    }
+}
+
 impl fmt::Display for Object {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -142,6 +184,66 @@ impl fmt::Display for Object {
             Object::Array(array) => write!(f, "[{}]", display::join(array)),
             Object::Hash(map) => write!(f, "{{{}}}", display::join_pairs(map)),
             Object::Quote(expression) => write!(f, "QUOTE({expression})"),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::environment;
+
+    #[test]
+    fn unquote() {
+        let quoted = Expression::Identifier("x".to_string());
+        let function = Object::Function(Rc::new(Function {
+            parameters: vec![],
+            body: Block { statements: vec![] },
+            env: environment::new_shared(),
+        }));
+        let cases = [
+            (Object::Integer(1), Ok(Expression::Integer(1))),
+            (Object::Boolean(true), Ok(Expression::Boolean(true))),
+            (
+                Object::Str("a".to_string()),
+                Ok(Expression::Str("a".to_string())),
+            ),
+            (
+                Object::Array(vec![Object::Integer(1), Object::Boolean(true)]),
+                Ok(Expression::Array(vec![
+                    Expression::Integer(1),
+                    Expression::Boolean(true),
+                ])),
+            ),
+            (
+                Object::Hash(HashMap::from([(
+                    HashKey::Str("a".to_string()),
+                    Object::Integer(1),
+                )])),
+                Ok(Expression::Hash(vec![(
+                    Expression::Str("a".to_string()),
+                    Expression::Integer(1),
+                )])),
+            ),
+            (Object::Quote(quoted.clone()), Ok(quoted)),
+            (Object::Null, Err(Object::Null)),
+            (
+                Object::Builtin(Builtin::Len),
+                Err(Object::Builtin(Builtin::Len)),
+            ),
+            (function.clone(), Err(function)),
+            (
+                Object::Array(vec![Object::Integer(1), Object::Null]),
+                Err(Object::Null),
+            ),
+            (
+                Object::Hash(HashMap::from([(HashKey::Integer(1), Object::Null)])),
+                Err(Object::Null),
+            ),
+        ];
+        for (object, expected) in cases {
+            let input = object.to_string();
+            assert_eq!(Expression::try_from(object), expected, "input: {input}");
         }
     }
 }

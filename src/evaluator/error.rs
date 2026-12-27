@@ -37,6 +37,7 @@ pub enum EvalError {
         index: Object,
     },
     UnsupportedHashKey(Object),
+    UnsupportedUnquote(Object),
 }
 
 impl fmt::Display for EvalError {
@@ -96,6 +97,9 @@ impl fmt::Display for EvalError {
             }
             EvalError::UnsupportedHashKey(object) => {
                 write!(f, "hash key not supported, found `{}`", object.type_name())
+            }
+            EvalError::UnsupportedUnquote(object) => {
+                write!(f, "unquote not supported, found `{}`", object.type_name())
             }
         }
     }
