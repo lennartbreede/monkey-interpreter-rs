@@ -28,41 +28,42 @@ type Result<T, E = Unwind> = std::result::Result<T, E>;
 ///
 /// Bindings made by `let` stay in `env`, so the REPL can pass the same
 /// environment for every line. A top-level `return` ends the program early
-/// with its value. An empty program, or one ending in `let`, gives
-/// [`Object::Null`].
+/// with its value. An empty program, or one ending in `let`, gives `None`;
+/// `Some(Object::Null)` is a real `null` value, e.g. from `if (false) { 1 }`.
 ///
 /// # Errors
 ///
 /// Returns an [`EvalError`] if evaluation fails, e.g. on a type mismatch, an
 /// unknown operator, an undefined identifier, or a call of something that is
 /// not a function. Evaluation stops at the first error.
-pub fn eval(program: &Program, env: &Env) -> Result<Object, EvalError> {
+pub fn eval(program: &Program, env: &Env) -> Result<Option<Object>, EvalError> {
     match eval_block(program, env) {
-        Ok(object) | Err(Unwind::Return(object)) => Ok(object),
+        Ok(object) => Ok(object),
+        Err(Unwind::Return(object)) => Ok(Some(object)),
         Err(Unwind::Error(error)) => Err(error),
     }
 }
 
-fn eval_block(block: &Block, env: &Env) -> Result<Object> {
-    let mut result = Object::Null;
+fn eval_block(block: &Block, env: &Env) -> Result<Option<Object>> {
+    let mut result = None;
     for statement in &block.statements {
         result = eval_statement(statement, env)?;
     }
     Ok(result)
 }
 
-fn eval_statement(statement: &Statement, env: &Env) -> Result<Object> {
+fn eval_statement(statement: &Statement, env: &Env) -> Result<Option<Object>> {
     match statement {
         Statement::Let { name, value } => {
             let value = eval_expression(value, env)?;
             env.borrow_mut().set(name, value);
-            Ok(Object::Null)
+            Ok(None)
         }
         Statement::Return(value) => {
             let value = eval_expression(value, env)?;
             Err(Unwind::Return(value))
         }
-        Statement::Expression(expression) => eval_expression(expression, env),
+        Statement::Expression(expression) => eval_expression(expression, env).map(Some),
     }
 }
 
@@ -103,9 +104,9 @@ fn eval_expression(expression: &Expression, env: &Env) -> Result<Object> {
         } => {
             let condition = eval_expression(condition, env)?;
             if condition.is_truthy() {
-                eval_block(consequence, env)
+                Ok(eval_block(consequence, env)?.unwrap_or(Object::Null))
             } else if let Some(alternative) = alternative {
-                eval_block(alternative, env)
+                Ok(eval_block(alternative, env)?.unwrap_or(Object::Null))
             } else {
                 Ok(Object::Null)
             }
@@ -321,8 +322,9 @@ fn apply_function(callee: &Function, arguments: Vec<Object>) -> Result<Object> {
         inner.borrow_mut().set(name, value);
     }
     match eval_block(body, &inner) {
+        Ok(object) => Ok(object.unwrap_or(Object::Null)),
         Err(Unwind::Return(object)) => Ok(object),
-        other => other,
+        Err(unwind) => Err(unwind),
     }
 }
 

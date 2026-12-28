@@ -11,7 +11,8 @@ fn parse(input: &str) -> Program {
 #[track_caller]
 fn eval_ok(input: &str) -> Object {
     match eval(&parse(input), &environment::new_shared()) {
-        Ok(object) => object,
+        Ok(Some(object)) => object,
+        Ok(None) => panic!("input: {input}\nexpected a value, got nothing"),
         Err(error) => panic!("input: {input}\nexpected a value, got error: {error:?}"),
     }
 }
@@ -35,6 +36,17 @@ fn assert_evals(cases: &[(&str, Object)]) {
 fn assert_eval_errors(cases: &[(&str, EvalError)]) {
     for (input, expected) in cases {
         assert_eq!(&eval_err(input), expected, "input: {input}");
+    }
+}
+
+/// Like [`assert_evals`], but also checks programs that give no value.
+#[track_caller]
+fn assert_values(cases: &[(&str, Option<Object>)]) {
+    for (input, expected) in cases {
+        let value = eval(&parse(input), &environment::new_shared()).unwrap_or_else(|error| {
+            panic!("input: {input}\nexpected a value, got error: {error:?}")
+        });
+        assert_eq!(&value, expected, "input: {input}");
     }
 }
 
@@ -265,9 +277,24 @@ fn let_statements() {
 }
 
 #[test]
+fn statement_values() {
+    assert_values(&[
+        ("", None),
+        ("let x = 1;", None),
+        ("5; let x = 1;", None),
+        ("let x = 1; x", Some(int(1))),
+        ("return 7; let x = 1;", Some(int(7))),
+        (r#"{}["a"]"#, Some(null())),
+        ("let f = fn() { let x = 1; }; f()", Some(null())),
+        ("if (true) { let x = 1; }", Some(null())),
+        ("if (false) { 1 } else { let x = 1; }", Some(null())),
+    ]);
+}
+
+#[test]
 fn functions() {
     let env = environment::new_shared();
-    let Ok(Object::Function(function)) = eval(&parse("fn(x) { x + 2; };"), &env) else {
+    let Ok(Some(Object::Function(function))) = eval(&parse("fn(x) { x + 2; };"), &env) else {
         panic!("this program should evaluate to a function");
     };
 

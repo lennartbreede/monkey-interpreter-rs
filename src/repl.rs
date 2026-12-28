@@ -1,6 +1,5 @@
 use std::io::{self, BufRead, Write};
 
-use crate::ast::Statement;
 use crate::environment;
 use crate::evaluator::{define_macros, eval, expand_macros};
 use crate::lexer::Lexer;
@@ -54,18 +53,10 @@ pub fn run(mut input: impl BufRead, mut output: impl Write) -> io::Result<()> {
                         continue;
                     }
                 };
-                if program.statements.is_empty() {
-                    continue;
-                }
                 match eval(&program, &env) {
-                    Ok(result) => {
-                        if !matches!(program.statements.last(), Some(Statement::Let { .. })) {
-                            writeln!(output, "{result}")?;
-                        }
-                    }
-                    Err(error) => {
-                        writeln!(output, "error: {error}")?;
-                    }
+                    Ok(Some(result)) => writeln!(output, "{result}")?,
+                    Ok(None) => {}
+                    Err(error) => writeln!(output, "error: {error}")?,
                 }
             }
             Err(errors) => {
