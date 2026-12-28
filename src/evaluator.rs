@@ -227,7 +227,13 @@ fn apply_not(operand: &Object) -> Object {
 
 fn apply_neg(operand: Object) -> Result<Object, EvalError> {
     match operand {
-        Object::Integer(number) => Ok(Object::Integer(-number)),
+        Object::Integer(number) => match number.checked_neg() {
+            Some(negated) => Ok(Object::Integer(negated)),
+            None => Err(EvalError::PrefixOverflow {
+                operator: PrefixOperator::Neg,
+                operand: number,
+            }),
+        },
         _ => Err(EvalError::UnsupportedPrefixOperator {
             operator: PrefixOperator::Neg,
             operand,
@@ -238,7 +244,7 @@ fn apply_neg(operand: Object) -> Result<Object, EvalError> {
 fn apply_infix(operator: InfixOperator, left: Object, right: Object) -> Result<Object, EvalError> {
     match (operator, left, right) {
         (operator, Object::Integer(left), Object::Integer(right)) => {
-            Ok(apply_integer_infix(operator, left, right))
+            apply_integer_infix(operator, left, right)
         }
         (InfixOperator::Add, Object::Str(left), Object::Str(right)) => {
             Ok(Object::Str(left + &right))
@@ -260,16 +266,38 @@ fn apply_infix(operator: InfixOperator, left: Object, right: Object) -> Result<O
     }
 }
 
-fn apply_integer_infix(operator: InfixOperator, left: i64, right: i64) -> Object {
+fn apply_integer_infix(
+    operator: InfixOperator,
+    left: i64,
+    right: i64,
+) -> Result<Object, EvalError> {
+    let overflow = || EvalError::InfixOverflow {
+        left,
+        operator,
+        right,
+    };
     match operator {
-        InfixOperator::Add => Object::Integer(left + right),
-        InfixOperator::Sub => Object::Integer(left - right),
-        InfixOperator::Mul => Object::Integer(left * right),
-        InfixOperator::Div => Object::Integer(left / right),
-        InfixOperator::Gt => Object::Boolean(left > right),
-        InfixOperator::Lt => Object::Boolean(left < right),
-        InfixOperator::Eq => Object::Boolean(left == right),
-        InfixOperator::NotEq => Object::Boolean(left != right),
+        InfixOperator::Add => left
+            .checked_add(right)
+            .map(Object::Integer)
+            .ok_or_else(overflow),
+        InfixOperator::Sub => left
+            .checked_sub(right)
+            .map(Object::Integer)
+            .ok_or_else(overflow),
+        InfixOperator::Mul => left
+            .checked_mul(right)
+            .map(Object::Integer)
+            .ok_or_else(overflow),
+        InfixOperator::Div if right == 0 => Err(EvalError::DivisionByZero(left)),
+        InfixOperator::Div => left
+            .checked_div(right)
+            .map(Object::Integer)
+            .ok_or_else(overflow),
+        InfixOperator::Gt => Ok(Object::Boolean(left > right)),
+        InfixOperator::Lt => Ok(Object::Boolean(left < right)),
+        InfixOperator::Eq => Ok(Object::Boolean(left == right)),
+        InfixOperator::NotEq => Ok(Object::Boolean(left != right)),
     }
 }
 

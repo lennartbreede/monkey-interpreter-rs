@@ -41,6 +41,16 @@ pub enum EvalError {
     ExpectedQuote {
         found: Object,
     },
+    DivisionByZero(i64),
+    InfixOverflow {
+        left: i64,
+        operator: InfixOperator,
+        right: i64,
+    },
+    PrefixOverflow {
+        operator: PrefixOperator,
+        operand: i64,
+    },
 }
 
 impl fmt::Display for EvalError {
@@ -106,6 +116,15 @@ impl fmt::Display for EvalError {
             }
             EvalError::ExpectedQuote { found } => {
                 write!(f, "expected quote, found `{}`", found.type_name())
+            }
+            EvalError::DivisionByZero(left) => write!(f, "cannot divide {left} by 0"),
+            EvalError::InfixOverflow {
+                left,
+                operator,
+                right,
+            } => write!(f, "operation `{left} {operator} {right}` would overflow"),
+            EvalError::PrefixOverflow { operator, operand } => {
+                write!(f, "operation `{operator}({operand})` would overflow")
             }
         }
     }

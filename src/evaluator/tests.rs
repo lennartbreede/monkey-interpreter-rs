@@ -78,6 +78,18 @@ fn unsupported_infix_operator(left: Object, operator: InfixOperator, right: Obje
     }
 }
 
+fn infix_overflow(left: i64, operator: InfixOperator, right: i64) -> EvalError {
+    EvalError::InfixOverflow {
+        left,
+        operator,
+        right,
+    }
+}
+
+fn prefix_overflow(operator: PrefixOperator, operand: i64) -> EvalError {
+    EvalError::PrefixOverflow { operator, operand }
+}
+
 fn wrong_argument_count(expected: usize, found: usize) -> EvalError {
     EvalError::WrongArgumentCount { expected, found }
 }
@@ -111,6 +123,48 @@ fn integer_arithmetic() {
         ("3 * 3 * 3 + 10", int(37)),
         ("3 * (3 * 3) + 10", int(37)),
         ("(5 + 10 * 2 + 15 / 3) * 2 + -10", int(50)),
+        ("7 / 2", int(3)),
+        ("-7 / 2", int(-3)),
+        ("9223372036854775807", int(i64::MAX)),
+        ("-9223372036854775807", int(-i64::MAX)),
+        ("-9223372036854775807 - 1", int(i64::MIN)),
+        ("9223372036854775807 - 1 + 1", int(i64::MAX)),
+        ("4611686018427387903 * 2", int(i64::MAX - 1)),
+        ("(-9223372036854775807 - 1) / 1", int(i64::MIN)),
+        ("(-9223372036854775807 - 1) / 2", int(i64::MIN / 2)),
+    ]);
+    assert_eval_errors(&[
+        ("1 / 0", EvalError::DivisionByZero(1)),
+        ("0 / 0", EvalError::DivisionByZero(0)),
+        ("1 / (2 - 2)", EvalError::DivisionByZero(1)),
+        (
+            "(-9223372036854775807 - 1) / 0",
+            EvalError::DivisionByZero(i64::MIN),
+        ),
+        (
+            "9223372036854775807 + 1",
+            infix_overflow(i64::MAX, InfixOperator::Add, 1),
+        ),
+        (
+            "-9223372036854775807 - 2",
+            infix_overflow(-i64::MAX, InfixOperator::Sub, 2),
+        ),
+        (
+            "9223372036854775807 * 2",
+            infix_overflow(i64::MAX, InfixOperator::Mul, 2),
+        ),
+        (
+            "-9223372036854775807 * 2",
+            infix_overflow(-i64::MAX, InfixOperator::Mul, 2),
+        ),
+        (
+            "(-9223372036854775807 - 1) / -1",
+            infix_overflow(i64::MIN, InfixOperator::Div, -1),
+        ),
+        (
+            "-(-9223372036854775807 - 1)",
+            prefix_overflow(PrefixOperator::Neg, i64::MIN),
+        ),
     ]);
 }
 
