@@ -538,6 +538,121 @@ fn unquote() {
     ]);
 }
 
+/// Defines the macros of `input` in a fresh macro environment and expands
+/// the rest of the program.
+fn expand(input: &str) -> Result<Program, EvalError> {
+    let macro_env = environment::new_shared();
+    let program = super::define_macros(parse(input), &macro_env);
+    super::expand_macros(program, &macro_env)
+}
+
+#[track_caller]
+fn assert_expands(cases: &[(&str, &str)]) {
+    for &(input, expected) in cases {
+        assert_eq!(expand(input), Ok(parse(expected)), "input: {input}");
+    }
+}
+
+#[track_caller]
+fn assert_expand_errors(cases: &[(&str, EvalError)]) {
+    for (input, expected) in cases {
+        assert_eq!(expand(input).as_ref(), Err(expected), "input: {input}");
+    }
+}
+
+#[test]
+fn define_macros() {
+    let input = "
+        let number = 1;
+        let function = fn(x, y) { x + y };
+        let mymacro = macro(x, y) { x + y; };
+    ";
+    let macro_env = environment::new_shared();
+    let program = super::define_macros(parse(input), &macro_env);
+
+    // Macro definitions are removed from the program, everything else stays.
+    assert_eq!(
+        program,
+        parse("let number = 1; let function = fn(x, y) { x + y };")
+    );
+
+    // Only macros end up in the macro environment.
+    assert_eq!(macro_env.borrow().get("number"), None);
+    assert_eq!(macro_env.borrow().get("function"), None);
+    let Some(Object::Macro(function)) = macro_env.borrow().get("mymacro") else {
+        panic!("`mymacro` should be defined as a macro");
+    };
+    assert_eq!(function.parameters, ["x", "y"]);
+    assert_eq!(function.body, parse("x + y;"));
+
+    // Only top-level `let`s define macros.
+    let input = "let f = fn() { let inner = macro() { quote(1) }; };";
+    let macro_env = environment::new_shared();
+    let program = super::define_macros(parse(input), &macro_env);
+    assert_eq!(program, parse(input));
+    assert_eq!(macro_env.borrow().get("inner"), None);
+
+    // Only `let`s define macros: a bare macro literal stays in the program.
+    let input = "macro(x) { x };";
+    let macro_env = environment::new_shared();
+    let program = super::define_macros(parse(input), &macro_env);
+    assert_eq!(program, parse(input));
+}
+
+#[test]
+fn expand_macros() {
+    assert_expands(&[
+        (
+            "let infixExpression = macro() { quote(1 + 2); }; infixExpression();",
+            "(1 + 2)",
+        ),
+        (
+            "let reverse = macro(a, b) { quote(unquote(b) - unquote(a)); }; \
+             reverse(2 + 2, 10 - 5);",
+            "(10 - 5) - (2 + 2)",
+        ),
+        (
+            r#"
+            let unless = macro(condition, consequence, alternative) {
+                quote(if (!(unquote(condition))) {
+                    unquote(consequence);
+                } else {
+                    unquote(alternative);
+                });
+            };
+            unless(10 > 5, puts("not greater"), puts("greater"));
+            "#,
+            r#"if (!(10 > 5)) { puts("not greater") } else { puts("greater") }"#,
+        ),
+        // Arguments are passed as code, never evaluated.
+        ("let m = macro(x) { quote(1) }; m(foobar)", "1"),
+        // Macro calls are expanded anywhere in the program.
+        ("let m = macro() { quote(1) }; fn() { m() }", "fn() { 1 }"),
+        ("let m = macro() { quote(1) }; [m(), m()]", "[1, 1]"),
+        // All macros are defined before any is expanded.
+        ("m(); let m = macro() { quote(1) };", "1"),
+        // Calls of anything else stay as they are.
+        (
+            "let m = macro() { quote(1) }; let f = fn() { 2 }; f()",
+            "let f = fn() { 2 }; f()",
+        ),
+    ]);
+    assert_expand_errors(&[
+        (
+            "let m = macro() { 1 }; m()",
+            EvalError::ExpectedQuote { found: int(1) },
+        ),
+        (
+            "let m = macro(x) { quote(1) }; m()",
+            wrong_argument_count(1, 0),
+        ),
+        (
+            "let m = macro() { quote(unquote(foobar)) }; m()",
+            EvalError::UnknownIdentifier("foobar".to_string()),
+        ),
+    ]);
+}
+
 #[test]
 fn higher_order_functions() {
     let map = "

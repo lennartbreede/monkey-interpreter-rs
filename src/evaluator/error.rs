@@ -38,6 +38,9 @@ pub enum EvalError {
     },
     UnsupportedHashKey(Object),
     UnsupportedUnquote(Object),
+    ExpectedQuote {
+        found: Object,
+    },
 }
 
 impl fmt::Display for EvalError {
@@ -100,6 +103,9 @@ impl fmt::Display for EvalError {
             }
             EvalError::UnsupportedUnquote(object) => {
                 write!(f, "unquote not supported, found `{}`", object.type_name())
+            }
+            EvalError::ExpectedQuote { found } => {
+                write!(f, "expected quote, found `{}`", found.type_name())
             }
         }
     }

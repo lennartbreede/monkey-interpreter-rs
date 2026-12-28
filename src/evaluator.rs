@@ -298,5 +298,66 @@ fn apply_function(callee: &Function, arguments: Vec<Object>) -> Result<Object> {
     }
 }
 
+pub fn define_macros(program: Program, macro_env: &Env) -> Program {
+    let mut statements = Vec::new();
+    for statement in program.statements {
+        match statement {
+            Statement::Let {
+                name,
+                value: Expression::Macro { parameters, body },
+            } => {
+                let object = Object::Macro(Rc::new(Function {
+                    parameters,
+                    body,
+                    env: Rc::clone(macro_env),
+                }));
+                macro_env.borrow_mut().set(&name, object);
+            }
+            other => statements.push(other),
+        }
+    }
+    Program { statements }
+}
+
+pub fn expand_macros(program: Program, macro_env: &Env) -> Result<Program, EvalError> {
+    let mut modifier = |expression| match expand_macro(expression, macro_env) {
+        Ok(expression) => Ok(expression),
+        Err(Unwind::Error(error)) => Err(error),
+        Err(Unwind::Return(_)) => unreachable!("apply_function catches return"),
+    };
+    ast::modify_block(program, &mut modifier)
+}
+
+fn expand_macro(expression: Expression, macro_env: &Env) -> Result<Expression> {
+    let Expression::Call {
+        function,
+        arguments,
+    } = &expression
+    else {
+        return Ok(expression);
+    };
+    let Some(macro_function) = lookup_macro(function, macro_env) else {
+        return Ok(expression);
+    };
+    let quoted = arguments
+        .iter()
+        .map(|argument| Object::Quote(argument.clone()))
+        .collect::<Vec<_>>();
+    match apply_function(&macro_function, quoted)? {
+        Object::Quote(expression) => Ok(expression),
+        other => Err(EvalError::ExpectedQuote { found: other }.into()),
+    }
+}
+
+fn lookup_macro(function: &Expression, macro_env: &Env) -> Option<Rc<Function>> {
+    match function {
+        Expression::Identifier(name) => match macro_env.borrow().get(name) {
+            Some(Object::Macro(function)) => Some(function),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests;
