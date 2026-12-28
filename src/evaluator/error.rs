@@ -51,6 +51,7 @@ pub enum EvalError {
         operator: PrefixOperator,
         operand: i64,
     },
+    CallDepthExceeded,
 }
 
 impl fmt::Display for EvalError {
@@ -125,6 +126,9 @@ impl fmt::Display for EvalError {
             } => write!(f, "operation `{left} {operator} {right}` would overflow"),
             EvalError::PrefixOverflow { operator, operand } => {
                 write!(f, "operation `{operator}({operand})` would overflow")
+            }
+            EvalError::CallDepthExceeded => {
+                write!(f, "maximum call depth of {} exceeded", super::MAX_DEPTH)
             }
         }
     }

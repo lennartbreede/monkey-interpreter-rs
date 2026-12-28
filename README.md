@@ -64,6 +64,11 @@ Run the tests:
 cargo test
 ```
 
+## Known limitations
+
+- At most 1,000 function calls can be running at once; one more is an error (`maximum call depth of 1000 exceeded`) instead of a crash. This includes recursion, so the recursive `map` above works on arrays of up to about 1,000 elements.
+- Extremely deep nesting in the input, such as tens of thousands of nested brackets or `-` signs, overflows the stack and aborts the REPL. Realistic code is nowhere near that deep.
+
 ## Repository
 
 The main repository lives on [Codeberg](https://codeberg.org/breede/monkey-interpreter-rs). The [GitHub repository](https://github.com/lennartbreede/monkey-interpreter-rs) is a mirror.

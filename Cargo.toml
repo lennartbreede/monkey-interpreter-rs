@@ -9,6 +9,9 @@ license = "MIT"
 [lib]
 name = "monkey"
 
+[lints.rust]
+let_underscore_drop = "warn"
+
 [lints.clippy]
 unnecessary_wraps = "warn"
 needless_pass_by_value = "warn"

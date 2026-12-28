@@ -2,8 +2,9 @@ use std::{io, thread};
 
 use monkey::repl;
 
-/// The evaluator recurses once per Monkey call, so deep recursion needs more
-/// stack than the main thread gets from the OS (8 MiB on macOS and Linux).
+/// The evaluator recurses once per Monkey call, so the evaluator's call depth
+/// limit (1,000 calls, about 40 MiB in debug builds) needs more stack than the
+/// main thread gets from the OS (8 MiB on macOS and Linux).
 const STACK_SIZE: usize = 256 * 1024 * 1024;
 
 fn main() -> io::Result<()> {

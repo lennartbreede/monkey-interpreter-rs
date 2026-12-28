@@ -1,3 +1,5 @@
+use std::{panic, thread};
+
 use super::*;
 use crate::lexer::Lexer;
 use crate::parser::Parser;
@@ -403,6 +405,46 @@ fn closures() {
 let addTwo = newAdder(2);
 addTwo(2);";
     assert_eq!(eval_ok(input), int(4));
+}
+
+/// Runs `test` on a thread with the REPL's stack size (see `main.rs`): a test
+/// thread's default 2 MiB overflow after fewer than 100 Monkey calls in debug
+/// builds, long before `MAX_DEPTH`. A failing assertion is passed on as is.
+fn with_repl_stack(test: impl FnOnce() + Send + 'static) {
+    let thread = thread::Builder::new()
+        .stack_size(256 * 1024 * 1024)
+        .spawn(test)
+        .expect("the test thread should start");
+    if let Err(payload) = thread.join() {
+        panic::resume_unwind(payload);
+    }
+}
+
+#[test]
+fn call_depth() {
+    with_repl_stack(|| {
+        let count = "let count = fn(n) { if (n == 0) { 0 } else { 1 + count(n - 1) } };";
+        // `count(n)` makes `n + 1` calls.
+        let deepest = format!("{count} count({})", MAX_DEPTH - 1);
+        let too_deep = format!("{count} count({})", MAX_DEPTH);
+        let fails_deep = "let f = fn(n) { if (n == 0) { 1 / 0 } else { f(n - 1) } }; f(500)";
+
+        assert_evals(&[(deepest.as_str(), int(MAX_DEPTH as i64 - 1))]);
+        assert_eval_errors(&[
+            (too_deep.as_str(), EvalError::CallDepthExceeded),
+            ("let f = fn() { f() }; f()", EvalError::CallDepthExceeded),
+            (
+                "let a = fn() { b() }; let b = fn() { a() }; a()",
+                EvalError::CallDepthExceeded,
+            ),
+            (fails_deep, EvalError::DivisionByZero(1)),
+        ]);
+
+        // Every error above left through `?`, and each `DepthGuard` it passed
+        // was dropped on the way out.
+        assert_eq!(DEPTH.get(), 0);
+        assert_evals(&[(deepest.as_str(), int(MAX_DEPTH as i64 - 1))]);
+    });
 }
 
 #[test]

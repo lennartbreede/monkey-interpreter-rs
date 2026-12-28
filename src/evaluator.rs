@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::mem;
 use std::rc::Rc;
@@ -9,6 +10,45 @@ use crate::object::{Builtin, Function, HashKey, Object};
 mod builtins;
 mod error;
 pub use error::EvalError;
+
+thread_local! {
+    /// How many Monkey calls are running on this thread. Thread-local, so
+    /// tests running in parallel threads don't see each other's calls.
+    static DEPTH: Cell<usize> = const { Cell::new(0) };
+}
+
+/// The most Monkey calls that may run at once. Each call recurses through
+/// several Rust functions, so too many overflow the stack and abort the
+/// process; past this limit, a call is an [`EvalError::CallDepthExceeded`]
+/// instead. Chosen for debug builds, whose frames are largest: the REPL's
+/// stack (see `main.rs`) holds about 6,000 calls there.
+const MAX_DEPTH: usize = 1000;
+
+/// Counts one running call in [`DEPTH`] while it lives. Dropping it counts
+/// the call out again, on every way out of [`apply_function`] (`?`
+/// included), so an error never leaves the count too high. Bind it to a
+/// named variable (`let _depth = …`): `let _ = …` drops it at once, which the
+/// `let_underscore_drop` lint in `Cargo.toml` reports.
+#[must_use = "dropping the guard counts the call out immediately; bind it with `let _depth = …`"]
+struct DepthGuard;
+
+impl DepthGuard {
+    fn enter() -> Result<Self, EvalError> {
+        let depth = DEPTH.get();
+        if depth >= MAX_DEPTH {
+            Err(EvalError::CallDepthExceeded)
+        } else {
+            DEPTH.set(depth + 1);
+            Ok(Self)
+        }
+    }
+}
+
+impl Drop for DepthGuard {
+    fn drop(&mut self) {
+        DEPTH.set(DEPTH.get() - 1);
+    }
+}
 
 #[derive(Debug)]
 enum Unwind {
@@ -303,6 +343,7 @@ fn apply_integer_infix(
 }
 
 fn apply_function(callee: &Function, arguments: Vec<Object>) -> Result<Object> {
+    let _depth = DepthGuard::enter()?;
     let Function {
         parameters,
         body,
