@@ -12,7 +12,7 @@ The goal is a faithful port of the book's interpreter, written as idiomatic Rust
 - [x] Parser (Pratt parsing)
 - [x] Evaluator
 - [x] Extensions: strings, built-in functions, arrays, hashes
-- [ ] Macro system (the "Lost Chapter")
+- [x] Macro system (the "Lost Chapter")
 
 ## Usage
 

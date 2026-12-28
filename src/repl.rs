@@ -2,7 +2,7 @@ use std::io::{self, BufRead, Write};
 
 use crate::ast::Statement;
 use crate::environment;
-use crate::evaluator::eval;
+use crate::evaluator::{define_macros, eval, expand_macros};
 use crate::lexer::Lexer;
 use crate::parser::Parser;
 
@@ -21,7 +21,8 @@ const MONKEY_FACE: &str = r#"            __,__
 
 /// Runs the read-eval-print loop: reads lines from `input` until end of
 /// input, and writes each result, evaluation error or parse error to
-/// `output`. All lines share one environment, so `let` bindings persist.
+/// `output`. All lines share one environment, so `let` bindings persist, and
+/// one macro environment, so macros defined on one line expand on later ones.
 ///
 /// # Errors
 ///
@@ -31,6 +32,7 @@ pub fn run(mut input: impl BufRead, mut output: impl Write) -> io::Result<()> {
     let mut line = String::new();
 
     let env = environment::new_shared();
+    let macro_env = environment::new_shared();
     loop {
         write!(output, "{PROMPT}")?;
         output.flush()?;
@@ -44,6 +46,14 @@ pub fn run(mut input: impl BufRead, mut output: impl Write) -> io::Result<()> {
         let mut parser = Parser::new(Lexer::new(line.trim_end()));
         match parser.parse_program() {
             Ok(program) => {
+                let program = define_macros(program, &macro_env);
+                let program = match expand_macros(program, &macro_env) {
+                    Ok(program) => program,
+                    Err(error) => {
+                        writeln!(output, "error: {error}")?;
+                        continue;
+                    }
+                };
                 if program.statements.is_empty() {
                     continue;
                 }
