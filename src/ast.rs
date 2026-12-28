@@ -123,6 +123,15 @@ impl fmt::Display for Block {
 /// `return`, `eval_block` passes it on to the enclosing function.
 pub type Program = Block;
 
+/// Rebuilds `expression` bottom-up: every sub-expression is modified first,
+/// then the rebuilt expression itself is passed to `modifier`, whose result
+/// takes its place. Macro expansion and `unquote` use this to replace calls
+/// with new syntax.
+///
+/// # Errors
+///
+/// Returns the first error `modifier` returns; the rest of the expression is
+/// not visited.
 pub fn modify<F, E>(expression: Expression, modifier: &mut F) -> Result<Expression, E>
 where
     F: FnMut(Expression) -> Result<Expression, E>,
@@ -221,6 +230,14 @@ where
         .collect()
 }
 
+/// Like [`modify`], for every expression in every statement of `block`
+/// (and so of a whole [`Program`]). Statements themselves are only walked,
+/// never passed to `modifier`.
+///
+/// # Errors
+///
+/// Returns the first error `modifier` returns; the remaining statements are
+/// not visited.
 pub fn modify_block<F, E>(block: Block, modifier: &mut F) -> Result<Block, E>
 where
     F: FnMut(Expression) -> Result<Expression, E>,

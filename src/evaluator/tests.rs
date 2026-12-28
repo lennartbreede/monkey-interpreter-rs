@@ -426,7 +426,7 @@ fn call_depth() {
         let count = "let count = fn(n) { if (n == 0) { 0 } else { 1 + count(n - 1) } };";
         // `count(n)` makes `n + 1` calls.
         let deepest = format!("{count} count({})", MAX_DEPTH - 1);
-        let too_deep = format!("{count} count({})", MAX_DEPTH);
+        let too_deep = format!("{count} count({MAX_DEPTH})");
         let fails_deep = "let f = fn(n) { if (n == 0) { 1 / 0 } else { f(n - 1) } }; f(500)";
 
         assert_evals(&[(deepest.as_str(), int(MAX_DEPTH as i64 - 1))]);

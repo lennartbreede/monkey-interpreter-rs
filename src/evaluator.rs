@@ -369,6 +369,12 @@ fn apply_function(callee: &Function, arguments: Vec<Object>) -> Result<Object> {
     }
 }
 
+/// Takes every top-level `let name = macro(…) { … };` out of `program` and
+/// binds `name` to the macro in `macro_env`, so [`expand_macros`] can find
+/// it. Everything else stays in the returned program, including bare macro
+/// literals and macros defined in nested blocks. Run it before
+/// [`expand_macros`] and [`eval`], with a `macro_env` kept separate from the
+/// environment `eval` uses.
 pub fn define_macros(program: Program, macro_env: &Env) -> Program {
     let mut statements = Vec::new();
     for statement in program.statements {
@@ -390,6 +396,16 @@ pub fn define_macros(program: Program, macro_env: &Env) -> Program {
     Program { statements }
 }
 
+/// Replaces every call of a macro defined in `macro_env` (see
+/// [`define_macros`]) with the code it returns. The macro gets its arguments
+/// unevaluated, as quotes, and must return a quote, whose expression takes
+/// the call's place.
+///
+/// # Errors
+///
+/// Returns an [`EvalError`] if running a macro fails, e.g. on a wrong number
+/// of arguments, or if a macro returns something other than a quote
+/// ([`EvalError::ExpectedQuote`]). Expansion stops at the first error.
 pub fn expand_macros(program: Program, macro_env: &Env) -> Result<Program, EvalError> {
     let mut modifier = |expression| match expand_macro(expression, macro_env) {
         Ok(expression) => Ok(expression),

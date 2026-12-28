@@ -15,3 +15,4 @@ let_underscore_drop = "warn"
 [lints.clippy]
 unnecessary_wraps = "warn"
 needless_pass_by_value = "warn"
+missing_errors_doc = "warn"

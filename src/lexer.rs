@@ -273,6 +273,6 @@ macro(x, y) { x + y; };
         let input = r#""foo"#;
         let lexer = Lexer::new(input);
         let tokens: Vec<_> = lexer.collect();
-        assert_eq!(tokens, &[Token::UnterminatedString("foo".to_string())])
+        assert_eq!(tokens, &[Token::UnterminatedString("foo".to_string())]);
     }
 }
