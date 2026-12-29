@@ -10,6 +10,10 @@ rustyline = { version = "19.0.0", default-features = false }
 [lib]
 name = "monkey"
 
+[[bin]]
+name = "monkey"
+path = "src/main.rs"
+
 [lints.rust]
 let_underscore_drop = "warn"
 
