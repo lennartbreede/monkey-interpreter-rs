@@ -1,4 +1,5 @@
-use std::{io, thread};
+use std::io::{self, IsTerminal};
+use std::thread;
 
 use monkey::repl;
 
@@ -15,7 +16,13 @@ fn main() -> io::Result<()> {
     thread::Builder::new()
         .name("repl".to_string())
         .stack_size(STACK_SIZE)
-        .spawn(|| repl::run(io::stdin().lock(), io::stdout().lock()))?
+        .spawn(|| {
+            if io::stdin().is_terminal() {
+                repl::run_interactive()
+            } else {
+                repl::run(io::stdin().lock(), io::stdout().lock())
+            }
+        })?
         .join()
         .expect("the REPL thread panicked")
 }

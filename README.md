@@ -16,7 +16,7 @@ The goal is a faithful port of the book's interpreter, written as idiomatic Rust
 
 ## Usage
 
-Requires Rust 1.85 or newer (edition 2024). No dependencies outside the standard library.
+Requires a recent stable Rust (edition 2024). One dependency: [rustyline](https://crates.io/crates/rustyline), for line editing in the REPL.
 
 Start the REPL:
 
@@ -24,7 +24,7 @@ Start the REPL:
 cargo run
 ```
 
-The REPL evaluates each line you type: integers, booleans, strings, arrays and hashes, conditionals, `let` bindings, functions and closures, and the built-in functions `len`, `first`, `last`, `rest`, `push` and `puts`. Bindings persist from one line to the next. Parse errors and evaluation errors are reported without ending the session.
+The REPL evaluates each line you type: integers, booleans, strings, arrays and hashes, conditionals, `let` bindings, functions and closures, and the built-in functions `len`, `first`, `last`, `rest`, `push` and `puts`. Bindings persist from one line to the next. Parse errors and evaluation errors are reported without ending the session. In a terminal, the arrow keys edit the line and bring back earlier ones, Ctrl-R searches them, Ctrl-C discards the current line and Ctrl-D quits.
 
 ```
 >> let newAdder = fn(x) { fn(y) { x + y } };

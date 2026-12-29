@@ -5,6 +5,7 @@ edition = "2024"
 license = "MIT"
 
 [dependencies]
+rustyline = { version = "19.0.0", default-features = false }
 
 [lib]
 name = "monkey"

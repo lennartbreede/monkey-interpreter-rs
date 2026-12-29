@@ -1,6 +1,9 @@
 use std::io::{self, BufRead, Write};
 
-use crate::environment;
+use rustyline::DefaultEditor;
+use rustyline::error::ReadlineError;
+
+use crate::environment::{self, Env};
 use crate::evaluator::{define_macros, eval, expand_macros};
 use crate::lexer::Lexer;
 use crate::parser::Parser;
@@ -42,31 +45,65 @@ pub fn run(mut input: impl BufRead, mut output: impl Write) -> io::Result<()> {
             return Ok(());
         }
 
-        let mut parser = Parser::new(Lexer::new(line.trim_end()));
-        match parser.parse_program() {
-            Ok(program) => {
-                let program = define_macros(program, &macro_env);
-                let program = match expand_macros(program, &macro_env) {
-                    Ok(program) => program,
-                    Err(error) => {
-                        writeln!(output, "error: {error}")?;
-                        continue;
-                    }
-                };
-                match eval(&program, &env) {
-                    Ok(Some(result)) => writeln!(output, "{result}")?,
-                    Ok(None) => {}
-                    Err(error) => writeln!(output, "error: {error}")?,
-                }
+        eval_line(&line, &env, &macro_env, &mut output)?;
+    }
+}
+
+/// Runs the read-eval-print loop on the terminal, like [`run`], but with line
+/// editing and history: the arrow keys move through the line and earlier
+/// lines, Ctrl-R searches them. Ctrl-C discards the current line, Ctrl-D ends
+/// the session.
+///
+/// # Errors
+///
+/// Returns an error if the terminal can't be read from or written to.
+/// Monkey errors are printed, not returned.
+pub fn run_interactive() -> io::Result<()> {
+    let mut editor = DefaultEditor::new().map_err(io::Error::other)?;
+    let mut output = io::stdout();
+
+    let env = environment::new_shared();
+    let macro_env = environment::new_shared();
+    loop {
+        let line = match editor.readline(PROMPT) {
+            Ok(line) => line,
+            Err(ReadlineError::Interrupted) => continue,
+            Err(ReadlineError::Eof) => return writeln!(output),
+            Err(error) => return Err(io::Error::other(error)),
+        };
+        editor
+            .add_history_entry(line.as_str())
+            .map_err(io::Error::other)?;
+
+        eval_line(&line, &env, &macro_env, &mut output)?;
+    }
+}
+
+/// Parses, expands and evaluates one line, and writes its result or its
+/// errors to `output`.
+fn eval_line(line: &str, env: &Env, macro_env: &Env, output: &mut impl Write) -> io::Result<()> {
+    let mut parser = Parser::new(Lexer::new(line.trim_end()));
+    match parser.parse_program() {
+        Ok(program) => {
+            let program = define_macros(program, macro_env);
+            let program = match expand_macros(program, macro_env) {
+                Ok(program) => program,
+                Err(error) => return writeln!(output, "error: {error}"),
+            };
+            match eval(&program, env) {
+                Ok(Some(result)) => writeln!(output, "{result}")?,
+                Ok(None) => {}
+                Err(error) => writeln!(output, "error: {error}")?,
             }
-            Err(errors) => {
-                writeln!(output, "{MONKEY_FACE}")?;
-                writeln!(output, "Woops! We ran into some monkey business here!")?;
-                writeln!(output, " parser errors:")?;
-                for error in errors {
-                    writeln!(output, "\t{error}")?;
-                }
+        }
+        Err(errors) => {
+            writeln!(output, "{MONKEY_FACE}")?;
+            writeln!(output, "Woops! We ran into some monkey business here!")?;
+            writeln!(output, " parser errors:")?;
+            for error in errors {
+                writeln!(output, "\t{error}")?;
             }
         }
     }
+    Ok(())
 }
