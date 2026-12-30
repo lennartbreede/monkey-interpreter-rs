@@ -67,7 +67,19 @@ The REPL reads one line at a time, so enter the definition on a single line. The
 [2, 4, 6]
 ```
 
-Run the tests:
+### Run a file
+
+Give `monkey` a file to run it as one program, across as many lines as it needs:
+
+```sh
+monkey examples/map.monkey     # or: cargo run -- examples/map.monkey
+```
+
+[`examples/map.monkey`](examples/map.monkey) is the `map` above, followed by `puts(map([1, 2, 3], fn(x) { x * 2 }))`, so it prints `[2, 4, 6]`. A file prints only what it prints with `puts`; unlike the REPL, it doesn't show the values of its lines. Errors go to stderr, one `error: …` line each (every syntax error at once; evaluation stops at the first error), and `monkey` then exits with a failure status.
+
+### Tests
+
+
 
 ```sh
 cargo test
@@ -76,7 +88,7 @@ cargo test
 ## Known limitations
 
 - At most 1,000 function calls can be running at once; one more is an error (`maximum call depth of 1000 exceeded`) instead of a crash. This includes recursion, so the recursive `map` above works on arrays of up to about 1,000 elements.
-- Extremely deep nesting in the input, such as tens of thousands of nested brackets or `-` signs, overflows the stack and aborts the REPL. Realistic code is nowhere near that deep.
+- Extremely deep nesting in the input, such as tens of thousands of nested brackets or `-` signs, overflows the stack and aborts the interpreter. Realistic code is nowhere near that deep.
 
 ## Repository
 

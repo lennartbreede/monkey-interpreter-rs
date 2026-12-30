@@ -1,8 +1,13 @@
 # Changelog
 
-All notable changes to this project. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/): the Monkey language and the REPL are what is versioned.
+All notable changes to this project. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/): the Monkey language, the REPL and the `monkey` command are what is versioned.
 
 ## [Unreleased]
+
+### Added
+
+- Running a file: `monkey script.monkey` runs the whole file as one program, so definitions can span several lines. It prints only what `puts` prints, reports errors on stderr and exits with a failure status if the file can't be read, doesn't parse, or fails while running. Any other arguments print `usage: monkey [file]`.
+- [`examples/map.monkey`](examples/map.monkey), the book's `map` as a file.
 
 ### Changed
 
