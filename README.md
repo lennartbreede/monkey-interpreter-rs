@@ -14,6 +14,8 @@ The goal is a faithful port of the book's interpreter, written as idiomatic Rust
 - [x] Extensions: strings, built-in functions, arrays, hashes
 - [x] Macro system (the "Lost Chapter")
 
+What changed in each version is in the [changelog](CHANGELOG.md).
+
 ## Usage
 
 Requires a recent stable Rust (edition 2024). One dependency: [rustyline](https://crates.io/crates/rustyline), for line editing in the REPL.
