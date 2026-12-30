@@ -6,6 +6,7 @@ use rustyline::error::ReadlineError;
 use crate::environment::{self, Env};
 use crate::evaluator::{define_macros, eval, expand_macros};
 use crate::lexer::Lexer;
+use crate::object::Object;
 use crate::parser::Parser;
 
 const PROMPT: &str = ">> ";
@@ -91,8 +92,8 @@ fn eval_line(line: &str, env: &Env, macro_env: &Env, output: &mut impl Write) ->
                 Err(error) => return writeln!(output, "error: {error}"),
             };
             match eval(&program, env) {
+                Ok(Some(Object::Null)) | Ok(None) => {}
                 Ok(Some(result)) => writeln!(output, "{result}")?,
-                Ok(None) => {}
                 Err(error) => writeln!(output, "error: {error}")?,
             }
         }
