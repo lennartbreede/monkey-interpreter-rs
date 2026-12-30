@@ -4,6 +4,10 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+
+- `monkey --version` (or `-V`) prints the version, e.g. `monkey 1.2.0`.
+
 ## [1.2.0] - 2026-12-30
 
 ### Added

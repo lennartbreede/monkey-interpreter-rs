@@ -17,9 +17,13 @@ fn main() -> ExitCode {
         .stack_size(STACK_SIZE)
         .spawn(move || match args.as_slice() {
             [] => run_repl(),
+            [flag] if flag == "--version" || flag == "-V" => {
+                println!("monkey {}", env!("CARGO_PKG_VERSION"));
+                ExitCode::SUCCESS
+            }
             [path] => run_file(path),
             _ => {
-                eprintln!("usage: monkey [file]");
+                eprintln!("usage: monkey [--version] [file]");
                 ExitCode::FAILURE
             }
         });

@@ -33,6 +33,8 @@ cargo install --path .
 monkey
 ```
 
+`monkey --version` (or `-V`) shows which version is installed.
+
 The REPL evaluates each line you type: integers, booleans, strings, arrays and hashes, conditionals, `let` bindings, functions and closures, and the built-in functions `len`, `first`, `last`, `rest`, `push` and `puts`. Bindings persist from one line to the next. Parse errors and evaluation errors are reported without ending the session. In a terminal, the arrow keys edit the line and bring back earlier ones, Ctrl-R searches them, Ctrl-C discards the current line and Ctrl-D quits.
 
 ```
