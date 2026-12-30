@@ -7,7 +7,7 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 ### Added
 
 - Running a file: `monkey script.monkey` runs the whole file as one program, so definitions can span several lines. It prints only what `puts` prints, reports errors on stderr and exits with a failure status if the file can't be read, doesn't parse, or fails while running. Any other arguments print `usage: monkey [file]`.
-- [`examples/map.monkey`](examples/map.monkey), the book's `map` as a file.
+- Example programs in [`examples/`](examples): the book's `map`, `reduce`, closures, hashes and the `unless` macro.
 
 ### Changed
 

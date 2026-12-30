@@ -75,7 +75,7 @@ Give `monkey` a file to run it as one program, across as many lines as it needs:
 monkey examples/map.monkey     # or: cargo run -- examples/map.monkey
 ```
 
-[`examples/map.monkey`](examples/map.monkey) is the `map` above, followed by `puts(map([1, 2, 3], fn(x) { x * 2 }))`, so it prints `[2, 4, 6]`. A file prints only what it prints with `puts`; unlike the REPL, it doesn't show the values of its lines. Errors go to stderr, one `error: …` line each (every syntax error at once; evaluation stops at the first error), and `monkey` then exits with a failure status.
+[`examples/map.monkey`](examples/map.monkey) is the `map` above, followed by `puts(map([1, 2, 3], fn(x) { x * 2 }))`, so it prints `[2, 4, 6]`. The other files in [`examples/`](examples) show closures, hashes, a `reduce` and the `unless` macro from the book. A file prints only what it prints with `puts`; unlike the REPL, it doesn't show the values of its lines. Errors go to stderr, one `error: …` line each (every syntax error at once; evaluation stops at the first error), and `monkey` then exits with a failure status.
 
 ### Tests
 
