@@ -4,6 +4,8 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-30
+
 ### Added
 
 - Running a file: `monkey script.monkey` runs the whole file as one program, so definitions can span several lines. It prints only what `puts` prints, reports errors on stderr and exits with a failure status if the file can't be read, doesn't parse, or fails while running. Any other arguments print `usage: monkey [file]`.
@@ -75,7 +77,8 @@ The interpreter from *Writing an Interpreter in Go*, chapters 1–4: lexer, Prat
 - `len` counts characters, not bytes.
 - The REPL runs on a thread with a larger stack, so deeper recursion works.
 
-[Unreleased]: https://codeberg.org/breede/monkey-interpreter-rs/compare/v1.1.0...main
+[Unreleased]: https://codeberg.org/breede/monkey-interpreter-rs/compare/v1.2.0...main
+[1.2.0]: https://codeberg.org/breede/monkey-interpreter-rs/compare/v1.1.0...v1.2.0
 [1.1.0]: https://codeberg.org/breede/monkey-interpreter-rs/compare/v1.0.0...v1.1.0
 [1.0.0]: https://codeberg.org/breede/monkey-interpreter-rs/compare/v0.2.0...v1.0.0
 [0.2.0]: https://codeberg.org/breede/monkey-interpreter-rs/compare/v0.1.1...v0.2.0
