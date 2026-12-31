@@ -135,6 +135,18 @@ fn let_statements() {
 }
 
 #[test]
+fn identifiers() {
+    assert_parses(&[
+        ("foo1", ident("foo1")),
+        (
+            "a1 + b2",
+            infix(ident("a1"), InfixOperator::Add, ident("b2")),
+        ),
+    ]);
+    assert_parses_statements(&[("let foo1 = 1;", let_stmt("foo1", int(1)))]);
+}
+
+#[test]
 fn return_statements() {
     assert_parses_statements(&[
         ("return 5;", return_stmt(int(5))),

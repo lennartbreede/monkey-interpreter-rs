@@ -8,6 +8,10 @@ All notable changes to this project. The format follows [Keep a Changelog](https
 
 - `monkey --version` (or `-V`) prints the version, e.g. `monkey 1.2.0`.
 
+### Fixed
+
+- Identifiers can contain digits after the first character: `let foo1 = 1;` used to fail with ``expected `=`, found `1` ``. A digit at the start still begins a number, so `1foo` is `1` followed by `foo`.
+
 ## [1.2.0] - 2026-12-30
 
 ### Added

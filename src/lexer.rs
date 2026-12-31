@@ -48,8 +48,8 @@ impl Lexer {
             '[' => Token::LBracket,
             ']' => Token::RBracket,
             '"' => return self.read_string(),
-            _ if is_letter(ch) => {
-                let word = self.read_while(is_letter);
+            _ if is_identifier_start(ch) => {
+                let word = self.read_while(is_identifier_continue);
                 return Token::lookup(&word).unwrap_or(Token::Ident(word));
             }
             _ if ch.is_ascii_digit() => {
@@ -111,14 +111,36 @@ impl Iterator for Lexer {
     }
 }
 
-fn is_letter(c: char) -> bool {
-    matches!(c, 'A'..='Z' | 'a'..='z' | '_')
+/// Can start an identifier: a letter or `_`.
+fn is_identifier_start(c: char) -> bool {
+    c.is_ascii_alphabetic() || c == '_'
+}
+
+/// Can continue an identifier: anything that can start one, or a digit.
+fn is_identifier_continue(c: char) -> bool {
+    is_identifier_start(c) || c.is_ascii_digit()
 }
 
 #[cfg(test)]
 mod tests {
     use super::Token as T;
     use super::*;
+
+    #[track_caller]
+    fn assert_lexes(cases: &[(&str, &[Token])]) {
+        for (input, expected) in cases {
+            let tokens: Vec<_> = Lexer::new(input).collect();
+            assert_eq!(&tokens, expected, "input: {input}");
+        }
+    }
+
+    fn ident(name: &str) -> Token {
+        T::Ident(name.to_string())
+    }
+
+    fn int(literal: &str) -> Token {
+        T::Int(literal.to_string())
+    }
 
     #[test]
     fn next_token() {
@@ -148,8 +170,6 @@ if (5 < 10) {
 macro(x, y) { x + y; };
 "#;
 
-        let ident = |s: &str| T::Ident(s.to_string());
-        let int = |s: &str| T::Int(s.to_string());
         let string = |s: &str| T::Str(s.to_string());
 
         let expected = [
@@ -260,6 +280,25 @@ macro(x, y) { x + y; };
             let token = lexer.next_token();
             assert_eq!(&token, expected_token, "token {i}");
         }
+    }
+
+    #[test]
+    fn identifiers() {
+        assert_lexes(&[
+            ("foo", &[ident("foo")]),
+            ("foo1", &[ident("foo1")]),
+            ("a1b2", &[ident("a1b2")]),
+            ("x_2", &[ident("x_2")]),
+            ("let2", &[ident("let2")]),
+            ("fn1", &[ident("fn1")]),
+            ("1foo", &[int("1"), ident("foo")]),
+            ("foo 1", &[ident("foo"), int("1")]),
+            ("foo1+2", &[ident("foo1"), T::Plus, int("2")]),
+            (
+                "let foo1 = 1;",
+                &[T::Let, ident("foo1"), T::Assign, int("1"), T::Semicolon],
+            ),
+        ]);
     }
 
     #[test]

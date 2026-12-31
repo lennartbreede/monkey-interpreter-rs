@@ -279,6 +279,16 @@ fn let_statements() {
 }
 
 #[test]
+fn identifiers() {
+    assert_evals(&[
+        ("let foo1 = 1; foo1", int(1)),
+        ("let x1 = 2; let x2 = 3; x1 * x2", int(6)),
+        ("let add = fn(a1, a2) { a1 + a2 }; add(1, 2)", int(3)),
+    ]);
+    assert_eval_errors(&[("foo1", EvalError::UnknownIdentifier("foo1".to_string()))]);
+}
+
+#[test]
 fn statement_values() {
     assert_values(&[
         ("", None),
