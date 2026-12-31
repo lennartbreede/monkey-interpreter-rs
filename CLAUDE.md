@@ -91,7 +91,6 @@ The book is done; these are the next steps, in the order the Versions note gives
 - **Tests:** regressions (`if !x)`, `fn(x,)`, `(@ + 1)`, too-large integers); a REPL test with input/output; lexer edge cases (Unicode).
 - **Tooling:** persistent REPL history (rustyline's `with-file-history` feature); individual `clippy::pedantic` lints if wanted (try one with `cargo clippy --all-targets -- -W clippy::<lint>`, keep it via `[lints.clippy]` in `Cargo.toml`). Enabled: `unnecessary_wraps`, `needless_pass_by_value`, `missing_errors_doc`. Looked at before 1.0.0 and not adopted: `must_use_candidate` (wants `#[must_use]` on nearly every function; the one place it matters, `DepthGuard`, has it), `cast_possible_wrap` (`len`'s `usize as i64` only wraps past `i64::MAX` elements, which don't fit in memory), `unreadable_literal` (test literals mirror Monkey source, which has no `_` separators).
 - **Memory:** closures stored in the environment that captured it form `Rc` cycles and leak (the book's Go relies on GC). Fine for a REPL; fix with `Weak` or a different design if ever needed.
-- **Small fix:** the lexer test's `use Token::*` shadows the `Fn` trait (harmless for now).
 
 ## Progress
 
